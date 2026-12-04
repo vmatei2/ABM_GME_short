@@ -8,6 +8,7 @@ from matplotlib.lines import Line2D
 
 from helpers.calculations_helpers import extract_values_counts_as_lists, rescale_array, calculate_percentage_change
 from helpers.network_helpers import nx2gt
+from helpers.figures import savefig
 
 
 def get_price_history(ticker, start_date, end_date):
@@ -60,7 +61,7 @@ def plot_two_df_columns_together(data_frame, first_column, second_column, third_
     plt.grid(True)
     plt.title(title, fontsize=20)
     # For some reason the file still thinks it's in ABM_GME_Short.wiki so need to move out to save in images
-    plt.savefig("../images/" + title)
+    savefig(title)
     plt.show()
 
 
@@ -80,7 +81,7 @@ def barplot_percentages_on_top(df, title, column, xlabel):
         y = p.get_height()
         ax.annotate(percentage, (x, y), ha='center', va='center', fontsize=18, xytext=(0, 5),
                     textcoords='offset points')
-    plt.savefig("post_authors_premium_accs.jpg")
+    savefig("post_authors_premium_accs.jpg")
     plt.show()
 
 
@@ -137,7 +138,7 @@ def log_log_plot(author_values, xlabel, ylabel, title):
     plt.title(title, fontsize=20)
     plt.xticks(fontsize=15)
     plt.yticks(fontsize=15)
-    plt.savefig("../images/" + title)
+    savefig(title)
     plt.show()
 
 
@@ -153,7 +154,7 @@ def plot_all_commitments(all_commitments_each_round, number_of_agents, average_c
     plt.ylabel("Commitment Values", fontsize=16)
     plt.title(title, fontsize=20)
     plt.legend(loc='upper right')
-    plt.savefig("../images/" + title)
+    savefig(title)
     plt.show()
 
 
@@ -204,7 +205,7 @@ def plot_commitment_into_groups(commitment_this_round, title):
     for container in ax.containers:
         ax.bar_label(container, fontsize=15)
     plt.title(title, fontsize=20)
-    plt.savefig("../images/" + title)
+    savefig(title)
     plt.show()
     return ax
 
@@ -263,7 +264,7 @@ def plot_institutional_investors_decisions(decision_dict, dates):
     plt.title("Institutional Investor Decisions at each trading day", fontsize=20)
     plt.legend(['Short GME Stock(Take Gamble)', 'Close Short Position(Accept Sure Loss)'], fontsize=12,
                loc=6)  # 6 = center left location
-    plt.savefig("../images/institutional_inv_decisions")
+    savefig("institutional_inv_decisions")
 
 
 ####  NETWORK PLOTTING HELPERS
@@ -283,7 +284,7 @@ def visualise_network(G, threshold, title, axs, use_graph_tool=False):
             control[e] = [0.3, d, 0.7, d]
         gt.graph_draw(graph, mplfig=fig, pos=pos, vertex_size=deg, vertex_fill_color=deg, vorder=deg,
                       edge_control_points=control)
-        plt.savefig("../images/network week " + str(title))
+        savefig("network week " + str(title))
         return
     d = nx.degree(G)
     degree_values = [v for k, v in d]
@@ -413,7 +414,7 @@ def plot_multiple_figures(gme_price_history):
                         wspace=0.4,
                         hspace=0.4)
 
-    plt.savefig("../images/gme_analysis")
+    savefig("gme_analysis")
     plt.show()
 
 

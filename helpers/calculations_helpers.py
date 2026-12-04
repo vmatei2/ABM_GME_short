@@ -6,6 +6,7 @@ sns.set_style("darkgrid")
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
+from helpers.figures import savefig
 
 
 
@@ -97,7 +98,7 @@ def plot_gamma_variation(all_gammas, stock_prices):
     plt.yticks(fontsize=15)
     plt.xlim(0, 140)
     plt.title(r"Variation of $\Gamma$ with stock price for an option with $K=60$", fontsize=20)
-    plt.savefig("../images/variation_of_gamma")
+    savefig("variation_of_gamma")
     plt.show()
 
 

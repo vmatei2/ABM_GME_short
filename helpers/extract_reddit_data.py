@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 from calculations_helpers import extract_values_counts_as_lists
 import seaborn as sns
 from collections import Counter
+from figures import savefig
 
 
 def data_prep_posts(subreddit, start_time, end_time, filters, limit, api):
@@ -64,7 +65,7 @@ def degree_distribution_generic_netowrk(n, m):
     plt.title("Degree distribution in a generated scale-free network", fontsize=20)
     plt.xticks(fontsize=15)
     plt.yticks(fontsize=15)
-    plt.savefig("../images/degree_distribution_generic_scale_free")
+    savefig("degree_distribution_generic_scale_free")
     plt.show()
     return G
 
@@ -89,7 +90,7 @@ def plot_percentage_premium_users_top_x(premium_authors, author_values):
     plt.yticks(fontsize=16)
     plt.ylabel("Percentage of premium accounts", fontsize=18)
     plt.title("Percentage of premium amongst high posters", fontsize=19)
-    plt.savefig("../images/percentage_premium_accs_high_posters.jpg")
+    savefig("percentage_premium_accs_high_posters.jpg")
     plt.show()
 
 

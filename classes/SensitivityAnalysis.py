@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from helpers.figures import savefig
 from helpers.plotting_helpers import extract_3d_plot_values, extract_prices_fixed_commitment, \
     extract_commitment_fixed_infl, plot_results_analysis, create_3d_plot
 
@@ -42,7 +43,7 @@ def plot_sens_analysis_results(rmse_dict):
     ax.set_ylabel("Commitment scaler values", fontsize=15)
     ax.set_zlabel("RMSE values", fontsize=15)
     plt.tight_layout()
-    plt.savefig("../images/sensitivity_analysis_mu_commitment_scaler")
+    savefig("sensitivity_analysis_mu_commitment_scaler")
     plt.show()
 
 
