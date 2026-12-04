@@ -1,0 +1,6 @@
+# Tiny configuration for tests and quick checks (seconds, not minutes). Not a calibrated model.
+n_agents = 300
+n_influencers = 3
+n_institutional_investors = 30
+time_steps = 30
+seed = 12345

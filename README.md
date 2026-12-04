@@ -37,9 +37,42 @@ Optional, not installed by `uv sync`:
 - The Kaggle WallStreetBets posts/comments dataset under `kaggleData/`, used only by `helpers/extract_reddit_data.py`
   for the empirical analysis.
 
+## Running the model
+
+```bash
+uv run python scripts/run_simulation.py --config configs/master.toml --seed 0              # one run
+uv run python scripts/run_simulation.py --config configs/master.toml --seed 0 --n-runs 50  # a batch
+uv run python scripts/run_simulation.py --config configs/smoke.toml --plots                # quick run with figures
+uv run python scripts/run_simulation.py --config configs/master.toml --seed 0 --set miu=0.3 --set n_influencers=10
+```
+
+Each call writes a folder under `results/` (git-ignored) holding:
+
+- `config.toml`: every parameter, including the seed
+- `metadata.json`: per-run seeds, git commit and whether the tree was dirty, Python and package versions, timings
+- `run_NNN/timeseries.csv`: price, average commitment, volume, demand, hedge funds involved, one row per day
+- `run_NNN/plots/`, when `--plots` is given
+
+### Reproducibility
+
+- Every random draw goes through one `numpy.random.Generator` per run, created from the seed and shared by agents,
+  market and network. Nothing uses the global `random` / `np.random` state.
+- Run *k* of a batch uses child *k* of `SeedSequence(seed)` (`classes.SimulationConfig.run_seed_sequence`), so it
+  doesn't depend on the batch size, and runs are independent streams.
+- `network_seed = 2` keeps the Barabási–Albert graph used in every run so far; `"none"` draws it from the run seed.
+- Same config + seed + commit + `uv.lock` ⇒ identical output (`tests/test_reproducibility.py`). Rerun any result
+  with `--config results/<run>/config.toml`.
+- Parameters live in `configs/*.toml` (fields of `classes.SimulationConfig`). Behavioural constants still hard-coded
+  in the agent classes are pinned by the recorded commit.
+
+In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), seed=0, miu=0.3)`.
+
 ## Layout
 
-- `classes/SimulationClass.py` – the simulation loop and the experiment drivers (sensitivity analysis, batches of runs)
+- `classes/SimulationClass.py` – the simulation loop, `build_simulation` / `start_simulation`, and the older experiment
+  drivers (sensitivity analysis, batches of runs)
+- `classes/SimulationConfig.py` – run parameters and seeding
+- `configs/` – parameter files; `scripts/run_simulation.py` – command-line runner
 - `classes/RegularRedditTrader.py`, `classes/InfluentialRedditTrader.py`, `classes/RedditTrader.py` – retail agents
 - `classes/InstitutionalInvestor.py` – hedge funds (prospect-theory decision rule)
 - `classes/MarketEnvironment.py` – price formation and participation

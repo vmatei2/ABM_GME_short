@@ -1,14 +1,17 @@
 import datetime
 import json
-import pickle
-import random
 import networkx as nx
+import numpy as np
 from timeit import default_timer as timer
 import pandas as pd
 import seaborn as sns
 import logging
+from dataclasses import replace
+from pathlib import Path
+from classes.SimulationConfig import SimulationConfig, make_rng
 from helpers.calculations_helpers import convert_seconds_to_time
 from helpers.data import load_gme_closes
+from helpers.figures import savefig
 from classes.RedditInvestorTypes import RedditInvestorTypes
 from classes.SensitivityAnalysis import calculate_rmse, plot_sens_analysis_results, write_results_dict_to_file
 from helpers.calculations_helpers import split_commitment_into_groups, print_current_time, rescale_array
@@ -26,6 +29,8 @@ from helpers.plotting_helpers import plot_all_commitments, plot_commitment_into_
     two_y_axis_plots, plot_results_analysis, extract_3d_plot_values, extract_prices_fixed_commitment, \
     extract_commitment_fixed_infl, create_3d_plot, plot_normalized_commitment_price_evolution
 
+logger = logging.getLogger(__name__)
+RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 def store_commitment_values_split_into_groups(commitment_this_round, trading_day, df_data):
     zero_to_40_list, forty_to_65_list, sixtyfive_to_one_list = split_commitment_into_groups(
@@ -39,7 +44,12 @@ def store_commitment_values_split_into_groups(commitment_this_round, trading_day
 class SimulationClass:
     def __init__(self, time_steps, N_agents, N_institutional_investors, m, market_environment, miu,
                  commitment_scaler, volume_threshold, fundamental_price_inst_inv, lambda_parameter, n_influencers,
-                 commitment, d_parameter=None):
+                 commitment, d_parameter=None, rng=None, network_seed=2):
+        # One numpy Generator drives every random draw in the run (agents, market, network if network_seed is None),
+        # so a run is fully determined by its seed. The market environment should share the same Generator.
+        self.rng = rng if rng is not None else np.random.default_rng()
+        # The thesis and the 2023 runs always used the same Barabasi-Albert graph (seed 2); None draws it from rng.
+        self.network_seed = network_seed if network_seed is not None else int(self.rng.integers(2 ** 32))
         self.N_agents = int(N_agents)  # number of participating retail traders in the simulation
         self.N_institutional_investors = int(N_institutional_investors)
         self.m = m  # number of edges to attach from a new node to existing nodes
@@ -55,11 +65,13 @@ class SimulationClass:
                                                                                     d_parameter, )  # the initial network of social media agents,
         # we already have a few central nodes network is set to increase in size and add new agents throughout the
         # simulation
+        self._agent_ids = list(self.social_media_agents.keys())  # cached: rebuilt only when agents are added
         self.institutional_investors = self.create_institutional_investors()
         self.trading_halted = False
+        self.history = {}  # filled by run_simulation
 
     def create_initial_network(self, n_influencers, commitment, d=None):
-        barabasi_albert_network = nx.barabasi_albert_graph(n=self.N_agents, m=self.m, seed=2)
+        barabasi_albert_network = nx.barabasi_albert_graph(n=self.N_agents, m=self.m, seed=self.network_seed)
         sorted_node_degree_pairs = get_sorted_degree_values(barabasi_albert_network)
         social_media_agents = {}
         for i, node_id_degree_pair in enumerate(sorted_node_degree_pairs):
@@ -68,13 +80,14 @@ class SimulationClass:
             if i < n_influencers:  # defining 5 largest nodes as being the influential ones in the network
                 agent = InfluentialRedditUser(id=node_id, neighbours_ids=node_neighbours,
                                               market_first_price=self.market_environment.initial_price,
-                                              investor_type=RedditInvestorTypes.FANATICAL)
+                                              investor_type=RedditInvestorTypes.FANATICAL, rng=self.rng)
             else:
                 investor_type = [RedditInvestorTypes.LONGTERM, RedditInvestorTypes.RATIONAL_SHORT_TERM]
                 investor_type_probabilities = [0.5, 0.5]
                 agent = RegularRedditTrader(id=node_id, neighbours_ids=node_neighbours,
-                                            investor_type=random.choices(investor_type, investor_type_probabilities)[0],
-                                            commitment_scaler=self.commitment_scaler, d=d, commitment=commitment)
+                                            investor_type=investor_type[self.rng.choice(2, p=investor_type_probabilities)],
+                                            commitment_scaler=self.commitment_scaler, d=d, commitment=commitment,
+                                            rng=self.rng)
             social_media_agents[node_id] = agent
         degree_values = [v for k, v in sorted_node_degree_pairs]
         average_degree = sum(degree_values) / barabasi_albert_network.number_of_nodes()
@@ -86,7 +99,7 @@ class SimulationClass:
         ids_to_be_deleted = []
         for agent_id, agent in self.social_media_agents.items():
             if agent.commitment <= commitment_threshold:
-                agent.commitment = random.uniform(commitment_lower_upper[0], commitment_lower_upper[1])
+                agent.commitment = self.rng.uniform(commitment_lower_upper[0], commitment_lower_upper[1])
         return ids_to_be_deleted
 
     def create_institutional_investors(self):
@@ -94,7 +107,8 @@ class SimulationClass:
         for i in range(self.N_institutional_investors):
             institutional_investors[i] = InstitutionalInvestor(i, demand=-1,
                                                                fundamental_price=self.fundamental_price_inst_inv,
-                                                               lambda_parameter=self.lambda_parameter)
+                                                               lambda_parameter=self.lambda_parameter,
+                                                               rng=self.rng)
         return institutional_investors
 
     @staticmethod
@@ -112,12 +126,11 @@ class SimulationClass:
                 i += 1  # only increase row number after visualising the network
         fig.delaxes(axs[i, 1])
         fig.delaxes(axs[i, 0])
-        plt.savefig("agent_network_evolution")
+        savefig("agent_network_evolution")
         plt.show()
 
     def update_agent_commitment(self):
-        agents_on_social_media_keys = list(self.social_media_agents.keys())
-        random_agent_key = random.choice(agents_on_social_media_keys)
+        random_agent_key = self._agent_ids[self.rng.integers(len(self._agent_ids))]
         agent_on_social_media = self.social_media_agents[
             random_agent_key]  # randomly picking an agent to update commitment
         if isinstance(agent_on_social_media, RegularRedditTrader):  # checking here if the agent is an instance of
@@ -133,22 +146,23 @@ class SimulationClass:
         possible_neighbors = list(self.social_media_agents.keys())
         for _ in range(self.average_degree):
             # select different nodes, at random weighted by their degree, up to the average degree of the initial network
-            degrees = [len(agent.neighbours_ids) for id, agent in self.social_media_agents.items()]
-            j = random.choices(possible_neighbors, degrees)[0]
+            degrees = np.array([len(agent.neighbours_ids) for id, agent in self.social_media_agents.items()])
+            j = possible_neighbors[self.rng.choice(len(possible_neighbors), p=degrees / degrees.sum())]
             if j not in new_neighbours:
                 new_neighbours.append(j)
-        new_id = round(random.uniform(10001, 1000000))
+        new_id = round(self.rng.uniform(10001, 1000000))
         if new_id not in self.social_media_agents:
             # ensuring the random id chosen has not already been added to the agent dictionary
             new_agent = RegularRedditTrader(id=new_id, neighbours_ids=new_neighbours,
-                                            commitment=average_network_commitment)
+                                            commitment=average_network_commitment, rng=self.rng)
             self.social_media_agents[new_id] = new_agent
+            self._agent_ids.append(new_id)
 
     def market_interactions(self, average_network_commitment, threshold, institutional_inv_decision_dict, trading_day):
         # if self.market_environment.date.weekday() in [5, 6]:  # Saturday or Sunday:
         #     self.market_environment.update_day()
         #     return
-        white_noise = random.uniform(-1, 1)
+        white_noise = self.rng.uniform(-1, 1)
         participating_agents = self.market_environment.select_participating_agents(average_network_commitment,
                                                                                    self.social_media_agents)
         volume = len(participating_agents)
@@ -163,7 +177,7 @@ class SimulationClass:
                 if decision == 1:  # above function returns 1 when agent buys option
                     options_bought += 1
         for i in range(int(len(self.institutional_investors) / 2)):
-            institutional_inv_agent = random.choice(self.institutional_investors)
+            institutional_inv_agent = self.institutional_investors[int(self.rng.integers(len(self.institutional_investors)))]
             decision = institutional_inv_agent.make_decision(self.market_environment.current_price,
                                                              self.market_environment.price_history)
             institutional_inv_decision_dict[trading_day].append(decision)
@@ -171,7 +185,7 @@ class SimulationClass:
                                                                                    self.institutional_investors)
         return volume, demand_from_retail, demand_from_hf, options_bought
 
-    def run_simulation(self, halt_trading, gme_copy=None, plot=True):
+    def run_simulation(self, halt_trading):
         trading_day = 0
         step = 0  # we are splitting the 100 days into 20 days steps
         threshold = 0.65
@@ -229,22 +243,48 @@ class SimulationClass:
                     pass
 
                 trading_day += 1
-                print("Average Network Commitment: ", average_network_commitment)
-                print_current_time()
+                logger.debug("Day %d: average network commitment %.4f", trading_day, average_network_commitment)
                 if volume >= (self.volume_threshold * self.N_agents) and halt_trading:
                     agent_ids_to_be_deleted = self.halt_trading(commitment_threshold=0.65,
                                                                 commitment_lower_upper=[0.2, 0.2])
-                    print("Trading halted")
-                print()
-        print("Final pcgt volume is: ")
-        print(volume_history[-1])
-        if plot:
-            self.run_all_plots(self.market_environment, all_commitments_each_round, average_commitment_history,
-                               commitment_changes, hedge_fund_decision_dict, demand_dict, df_data,
-                               options_bought_history, agent_network_evolution_dict, hf_involved_dict, gme_copy)
+                    logger.info("Trading halted on day %d (volume %d)", trading_day, volume)
+        logger.info("Final volume: %s", volume_history[-1])
         simulated_price = list(self.market_environment.simulation_history.values())
+        self.history = {
+            'price': simulated_price,
+            'average_commitment': average_commitment_history,
+            'volume': volume_history,
+            'demand_retail': demand_dict['retail'],
+            'demand_institutional': demand_dict['institutional'],
+            'options_bought': options_bought_history,
+            'hf_involved': hf_involved_dict['involved'],
+            'hf_closed': hf_involved_dict['closed'],
+            # kept for plotting only
+            '_all_commitments_each_round': all_commitments_each_round,
+            '_commitment_changes': commitment_changes,
+            '_hedge_fund_decisions': hedge_fund_decision_dict,
+            '_demand_dict': demand_dict,
+            '_df_data': df_data,
+            '_agent_network_evolution': agent_network_evolution_dict,
+            '_hf_involved_dict': hf_involved_dict,
+        }
 
         return simulated_price, average_commitment_history, hedge_fund_decision_dict
+
+    def timeseries(self):
+        """One row per simulated trading day, built from the last run_simulation call."""
+        columns = ['price', 'average_commitment', 'volume', 'demand_retail', 'demand_institutional',
+                   'options_bought', 'hf_involved', 'hf_closed']
+        frame = pd.DataFrame({column: self.history[column] for column in columns})
+        frame.index.name = 'day'
+        return frame
+
+    def plot_results(self, gme_copy=None):
+        """Draw every figure for the last run_simulation call. Kept out of the run so batches can skip it."""
+        h = self.history
+        self.run_all_plots(self.market_environment, h['_all_commitments_each_round'], h['average_commitment'],
+                           h['_commitment_changes'], h['_hedge_fund_decisions'], h['_demand_dict'], h['_df_data'],
+                           h['options_bought'], h['_agent_network_evolution'], h['_hf_involved_dict'], gme_copy)
 
     def run_all_plots(self, market_environment, all_commitments_each_round, average_commitment_history,
                       commitment_changes, hedge_fund_decision_dict,
@@ -282,25 +322,35 @@ class SimulationClass:
             plot_simulation_against_real_values(market_environment.simulation_history.values(), gme_copy)
 
 
-def start_simulation(miu=0.5, commitment_scaler=1.5, n_agents=10000,
-                     n_institutional_investors=2000, fundamental_price_inst_inv=0.1,
-                     volume_threshold=0.93, lambda_parameter=1.75, time_steps=160, n_influencers=15, d_parameter=0.6,
-                     commitment_vals=(0.3, 0.6)):
-    gme_price_history = load_gme_closes("2020-11-15", "2020-12-08")
+def build_simulation(config: SimulationConfig, rng: np.random.Generator):
+    """Create the market environment and simulation described by config, both drawing from rng."""
+    gme_price_history = load_gme_closes(config.price_history_start, config.price_history_end)
+    start_date = datetime.datetime.fromisoformat(config.start_date)
+    market_environment = MarketEnvironment(initial_price=config.initial_price, name="GME Market Environment",
+                                           price_history=gme_price_history, start_date=start_date, rng=rng)
+    simulation = SimulationClass(time_steps=config.time_steps, N_agents=config.n_agents,
+                                 N_institutional_investors=config.n_institutional_investors,
+                                 m=config.m,
+                                 market_environment=market_environment, miu=config.miu,
+                                 commitment_scaler=config.commitment_scaler, volume_threshold=config.volume_threshold,
+                                 fundamental_price_inst_inv=config.fundamental_price_inst_inv,
+                                 lambda_parameter=config.lambda_parameter, n_influencers=config.n_influencers,
+                                 d_parameter=config.d_parameter, commitment=config.initial_commitment,
+                                 rng=rng, network_seed=config.network_seed)
+    return market_environment, simulation
 
-    start_date = datetime.datetime(2020, 12, 7)
-    market_environment = MarketEnvironment(initial_price=16.35, name="GME Market Environment",
-                                           price_history=gme_price_history, start_date=start_date)
-    simulation = SimulationClass(time_steps=time_steps, N_agents=n_agents,
-                                 N_institutional_investors=n_institutional_investors,
-                                 m=4,
-                                 market_environment=market_environment, miu=miu,
-                                 commitment_scaler=commitment_scaler, volume_threshold=volume_threshold,
-                                 fundamental_price_inst_inv=fundamental_price_inst_inv,
-                                 lambda_parameter=lambda_parameter, n_influencers=n_influencers,
-                                 d_parameter=d_parameter, commitment=commitment_vals)
-    halt_trading = True
-    prices, average_commitment_history, hf_decision_dict = simulation.run_simulation(halt_trading=halt_trading)
+
+def start_simulation(config: SimulationConfig | None = None, seed=None, plot=False, **overrides):
+    """Run one simulation. Keyword overrides use the SimulationConfig field names (e.g. miu=0.3, n_agents=5000).
+
+    seed=None falls back to config.seed; if that is also None the run is not reproducible.
+    """
+    config = replace(config or SimulationConfig(), **overrides)
+    rng = make_rng(seed if seed is not None else config.seed)
+    market_environment, simulation = build_simulation(config, rng)
+    prices, average_commitment_history, hf_decision_dict = simulation.run_simulation(halt_trading=config.halt_trading)
+    if plot:
+        simulation.plot_results()
     return prices, market_environment, simulation, average_commitment_history, hf_decision_dict
 
 
@@ -421,7 +471,7 @@ def run_x_simulations(n_simulations, d_parameters, n_influencers, commitment_val
     squeeze_triggered = []
     for i in range(n_simulations):
         prices, market_env, sim_obj, avg_commitment_history, hf_decision_dict = start_simulation(
-            d_parameter=d_parameters[i], n_influencers=n_influencers, commitment_vals=commitment_vals)
+            d_parameter=d_parameters[i], n_influencers=n_influencers, initial_commitment=tuple(commitment_vals))
         simulation_prices.append(prices)
         simulation_commitments.append(avg_commitment_history)
         squeeze_triggered.append(check_squeeze_triggered(prices))
@@ -460,7 +510,8 @@ def set_initial_values():
     influencer_vals = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24]
     commitment_vals = [[0.1, 0.2], [0.1, 0.3], [0.2, 0.3], [0.2, 0.4], [0.3, 0.4], [0.3, 0.5], [0.4, 0.5], [0.4, 0.6], [0.5, 0.6], [0.5, 0.7]]
     results_dict = {}
-    logging.basicConfig(filename='../logs/info.log', encoding='utf-8', level=logging.DEBUG)
+    RESULTS_DIR.mkdir(exist_ok=True)
+    logging.basicConfig(filename=RESULTS_DIR / 'info.log', encoding='utf-8', level=logging.INFO)
     return influencer_vals, commitment_vals, results_dict
 
 
@@ -492,12 +543,12 @@ if __name__ == '__main__':
                                                                                     commitment_vals=commitment_pair)
 
             results_dict[str(n_influencer)][str(tuple(commitment_pair))] = [all_simulations, all_commitments]
-        statistics_title = "../data/" + str(influencer_vals) + "_influencers_statistics.csv"
+        statistics_title = RESULTS_DIR / (str(influencer_vals) + "_influencers_statistics.csv")
         try:
             statistics_dataframe = extract_statistics(all_simulations, all_commitments, squeeze_triggered)
             statistics_dataframe.to_csv(statistics_title)
         except ValueError as e:
             print(e)
-    json.dump(results_dict, open("results_dict.josn", "w"))  # save the dictionary
+    json.dump(results_dict, open(RESULTS_DIR / "results_dict.json", "w"))  # save the dictionary
     end = timer()
     log(is_start=False, elapsed_time=end-start)

@@ -3,6 +3,7 @@ import numpy as np
 import seaborn as sns
 from statsmodels.graphics.tsaplots import plot_acf
 from statsmodels.api import qqplot
+from helpers.figures import savefig
 
 
 def extract_weekend_data_effect(simulation_history):
@@ -54,7 +55,7 @@ def extract_weekend_data_effect(simulation_history):
     plt.xlabel("Dates", fontsize=14)
     plt.ylabel("Return Values", fontsize=14)
     plt.title("Returns Across Simulation Days", fontsize=18)
-    plt.savefig("../images/weekend_effect")
+    savefig("weekend_effect")
     print("Mean Returns of Monday: ", np.mean(monday_returns))
     print("Mean Returns of Friday: ", np.mean(friday_returns))
     monday_returns.pop(0)
@@ -81,18 +82,18 @@ def observe_fat_tails_returns_distribution(price_history, real_gme_price=False):
     plt.title("Returns Distribution against Gaussian Distribution", fontsize=20)
     plt.yticks(fontsize=14)
     plt.xticks(fontsize=14)
-    plt.savefig("../images/returns_dist_against_gaussian")
+    savefig("returns_dist_against_gaussian")
     plt.show()
     plt.figure(figsize=(7, 8))
     qqplot(log_returns_stack, fit=True, line='q')
     if real_gme_price:
         title = "Quantile-Quantile plot of empirical GME returns"
-        save_path = "../images/quantile_returns_plot_real_gme.png"
+        save_path = "quantile_returns_plot_real_gme.png"
     else:
         title = "Quantile-Quantile plot of simulated returns"
-        save_path = "../images/quantile_returns_plot.png"
+        save_path = "quantile_returns_plot.png"
     plt.title(title, fontsize=16)
-    plt.savefig(save_path)
+    savefig(save_path)
     plt.show()
 
 
@@ -106,7 +107,7 @@ def plot_simulation_against_real_values(simulation_values, real_values):
     plt.plot(real_values, 'g')
     plt.title("Simulated Price vs Observed price", fontsize=20)
     plt.legend(["Simulated Price", "Real Price"])
-    plt.savefig("../images/simulated_price_against_real")
+    savefig("simulated_price_against_real")
     plt.show()
 
 
@@ -133,13 +134,13 @@ def observe_autocorrelation_abs_returns(price_history, real_gme_price=False):
     plt.ylabel("Correlation value", fontsize=18)
     if real_gme_price:
         title = "Autocorelation of returns GME empirical price"
-        save_path = "../images/returns_autocorrelation_GME_emp.jpg"
+        save_path = "returns_autocorrelation_GME_emp.jpg"
     else:
         title = "Autocorrelation of returns simulated price"
-        save_path = "../images/returns_autocorrelationp.jpg"
+        save_path = "returns_autocorrelationp.jpg"
     plt.title(title, fontsize=20)
     plt.xlabel("Lag", fontsize=18)
-    plt.savefig(save_path)
+    savefig(save_path)
     plt.show()
 
 
@@ -177,7 +178,7 @@ def observe_antileverage_effect(price_history):
     plt.legend(handles, labels, fontsize=19)
     plt.title("Observing the anti-leverage effect in the simulation", fontsize=20)
     plt.tight_layout()
-    plt.savefig("../images/anti_leverage_effect")
+    savefig("anti_leverage_effect")
     plt.show()
 
 

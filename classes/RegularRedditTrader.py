@@ -1,4 +1,3 @@
-import random
 from classes.RedditInvestorTypes import RedditInvestorTypes
 from classes.RedditTrader import RedditTrader
 import numpy as np
@@ -10,9 +9,11 @@ class RegularRedditTrader(RedditTrader):
     Child class of "RedditTradder" parent class implementing the behaviour of such agents in the market and inheriting the common properties of the reddit trader
     """
 
-    def __init__(self, id, neighbours_ids, commitment, investor_type=None, commitment_scaler=None, d=None):
+    def __init__(self, id, neighbours_ids, commitment, investor_type=None, commitment_scaler=None, d=None, rng=None):
+        # all randomness goes through one shared numpy Generator so a run is reproducible from its seed
+        self.rng = rng if rng is not None else np.random.default_rng()
         demand = 0  # an agent's initial demand
-        commitment = random.uniform(commitment[0], commitment[1])  # if we pass in the commitment, we want to
+        commitment = self.rng.uniform(commitment[0], commitment[1])  # if we pass in the commitment, we want to
         # randomly choose from lower/upper band
         if d is not None:
             self.d = 0.3
@@ -21,7 +22,7 @@ class RegularRedditTrader(RedditTrader):
             # confidence
         # interval value - random choice rather than set values as all agents will be slightly different,
         # hence we want thought processes to be heterogeneous
-        self.b = random.uniform(-1, 1)  # gives the strength of the force calculated as simply (
+        self.b = self.rng.uniform(-1, 1)  # gives the strength of the force calculated as simply (
         # current price - moving_average)
         self.expected_price = 0
         self.commitment_scaler = commitment_scaler
@@ -54,7 +55,7 @@ class RegularRedditTrader(RedditTrader):
         :param miu: scaling
         parameter :return:
         """
-        neighbour_choice_id = random.choice(self.neighbours_ids)  # randomly pick one neighbour for the interaction
+        neighbour_choice_id = self.neighbours_ids[self.rng.integers(len(self.neighbours_ids))]  # randomly pick one neighbour for the interaction
         neighbour = agents[neighbour_choice_id]
         neighbour_commitment_value = 0
         # if probably(0.001): # with a 10% probability, each agent randomly decreases his commitment to 0.2 and exits the function
