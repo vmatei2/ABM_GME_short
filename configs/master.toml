@@ -1,0 +1,24 @@
+# Model parameters on master since the 2023 "updated_deffuant_model" rework.
+# Every key matches a field of classes.SimulationConfig; anything omitted takes the default there.
+# Run with: uv run python scripts/run_simulation.py --config configs/master.toml --seed 0
+
+n_agents = 10000
+m = 4
+n_influencers = 15
+n_institutional_investors = 2000
+network_seed = 2
+
+time_steps = 160
+miu = 0.5
+d_parameter = 0.6          # any non-null value gives d = 0.3 for every agent (see SimulationConfig)
+initial_commitment = [0.3, 0.6]
+
+commitment_scaler = 1.5
+volume_threshold = 0.93
+halt_trading = true
+fundamental_price_inst_inv = 0.1
+lambda_parameter = 1.75
+initial_price = 16.35
+start_date = "2020-12-07"
+price_history_start = "2020-11-15"
+price_history_end = "2020-12-08"
