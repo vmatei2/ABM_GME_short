@@ -41,9 +41,6 @@ def create_network_from_agent_dictionary(social_media_agents, threshold):
     return G
 
 
-# -*- coding: utf-8 -*-
-import networkx as nx
-import graph_tool as gt
 
 
 def get_prop_type(value, key=None):
@@ -90,7 +87,10 @@ def get_prop_type(value, key=None):
 def nx2gt(nxG):
     """
     Converts a networkx graph to a graph-tool graph.
+    graph-tool is not pip-installable (conda-forge or system packages only), so it is imported here, not at module level.
     """
+    import graph_tool as gt
+
     # Phase 0: Create a directed or undirected graph-tool Graph
     gtG = gt.Graph(directed=nxG.is_directed())
 

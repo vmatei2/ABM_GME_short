@@ -2,7 +2,6 @@ import json
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from IPython.core.display import display
 
 from helpers.plotting_helpers import extract_3d_plot_values, extract_prices_fixed_commitment, \
     extract_commitment_fixed_infl, plot_results_analysis, create_3d_plot
@@ -81,13 +80,13 @@ def analyse_results(sa_df):
     min_price_idx = sa_df["min_price"].idxmin()
     max_price_idx = sa_df["max_price"].idxmax()
 
-    display(sa_df.loc[max_rmse_idx])
+    print(sa_df.loc[max_rmse_idx])
     print()
-    display(sa_df.loc[min_rmse_idx])
+    print(sa_df.loc[min_rmse_idx])
     print()
-    display(sa_df.loc[max_price_idx])
+    print(sa_df.loc[max_price_idx])
     print()
-    display(sa_df.loc[min_price_idx])
+    print(sa_df.loc[min_price_idx])
 
 
 def extract_statistics(list_, title):

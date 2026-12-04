@@ -24,7 +24,7 @@ def extract_weekend_data_effect(simulation_history):
     dates, returns = zip(*sorted(returns_dictionary.items()))
     returns = np.array(returns)
     dates = list(dates)
-    sns.barplot(dates, returns)
+    sns.barplot(x=dates, y=returns)
     ax = plt.gca()
     temp = ax.xaxis.get_ticklabels()
     temp = list(set(temp) - set(temp[::5]))  # every 5th entry for x ticks
@@ -72,11 +72,11 @@ def observe_fat_tails_returns_distribution(price_history, real_gme_price=False):
     # arithmetic returns
     log_returns_stack = np.diff(np.log(price_history))
     plt.figure(figsize=(8, 9))
-    sns.distplot(log_returns_stack)
+    sns.histplot(log_returns_stack, kde=True, stat="density")
     returns_mean = np.mean(log_returns_stack)
     returns_std_dev = np.std(log_returns_stack)
     gaussian_dist = np.random.normal(returns_mean, returns_std_dev, 50)
-    sns.distplot(gaussian_dist)
+    sns.histplot(gaussian_dist, kde=True, stat="density")
     plt.legend(["Returns Distribution", "Gaussian Distribution"], fontsize=18)
     plt.title("Returns Distribution against Gaussian Distribution", fontsize=20)
     plt.yticks(fontsize=14)
