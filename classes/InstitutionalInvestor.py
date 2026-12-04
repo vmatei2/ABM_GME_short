@@ -1,5 +1,4 @@
 import math
-import random
 
 import numpy as np
 from helpers.calculations_helpers import check_and_convert_imaginary_number
@@ -15,7 +14,8 @@ class InstitutionalInvestor:
     The above will be completed through an implementation of Asset Pricing under Prospect Theory
     """
 
-    def __init__(self, id, demand, fundamental_price, lambda_parameter):
+    def __init__(self, id, demand, fundamental_price, lambda_parameter, rng=None):
+        self.rng = rng if rng is not None else np.random.default_rng()
         self.id = id
         self.demand = demand
         self.fundamental_price = fundamental_price
@@ -58,7 +58,7 @@ class InstitutionalInvestor:
         fundamentalist_weight = 1
         chartist_weight = 2.55
         noise_weight = 1
-        added_noise = random.uniform(0, 0.001)
+        added_noise = self.rng.uniform(0, 0.001)
         expected_price_chartist = self.compute_expected_price(fundamentalist_weight=fundamentalist_weight,
                                                               chartist_weight=chartist_weight,
                                                               noise_weight=noise_weight, current_price=current_price,
@@ -137,10 +137,10 @@ class InstitutionalInvestor:
         return future_expected_trend_chartist_approach
 
     def assign_risk_type(self):
-        is_risk_loving = [False, True]
-        probabilities = [0, 1]
-        risk_type = random.choices(is_risk_loving, probabilities)
-        return risk_type
+        # Probability of a fund being risk-loving. This used to return a one-element list, which is always truthy,
+        # so every fund was risk-loving whatever the probability; with the current value of 1 the outcome is unchanged.
+        probability_risk_loving = 1
+        return bool(self.rng.random() < probability_risk_loving)
 
     def assign_risk_variables(self):
         if self.risk_loving:

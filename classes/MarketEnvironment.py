@@ -1,9 +1,11 @@
 import datetime
-import random
+import logging
 
 import matplotlib.pyplot as plt
 import numpy as np
-import datetime
+
+logger = logging.getLogger(__name__)
+
 
 class MarketEnvironment:
     """
@@ -11,7 +13,8 @@ class MarketEnvironment:
     Volume calculated through select_participating_agents
     date is tracked, market gets closed at the weekend
     """
-    def __init__(self, initial_price, name, price_history, start_date):
+    def __init__(self, initial_price, name, price_history, start_date, rng=None):
+        self.rng = rng if rng is not None else np.random.default_rng()
         self.name = name
         self.initial_price = initial_price
         self.current_price = initial_price
@@ -26,11 +29,11 @@ class MarketEnvironment:
         demand_from_retail, demand_from_hf = self.update_excess_demand(retail_traders, institutional_investors)
         updated_price = self.current_price + self.tau * self.excess_demand
         if updated_price < 0:
-            updated_price = random.uniform(0, 0.05)
+            updated_price = self.rng.uniform(0, 0.05)
         self.current_price = updated_price
         # if new_date.weekday() == 5:  # this means that it is a Friday
         #     new_date = new_date + datetime.timedelta(days=2)
-        print("Updated Price: ", self.current_price)
+        logger.debug("Updated price: %s", self.current_price)
         self.update_simulation_history()
         self.update_day()
         return demand_from_retail, demand_from_hf
@@ -63,7 +66,7 @@ class MarketEnvironment:
         :return:
         """
         probabilities_dict = {}
-        all_agent_probabilities = np.random.uniform(0, 1, len(retail_agents))  # array of probabilities for each agent
+        all_agent_probabilities = self.rng.uniform(0, 1, len(retail_agents))  # array of probabilities for each agent
         i = 0
         for id, agent in retail_agents.items():
             probabilities_dict[id] = all_agent_probabilities[i]
@@ -93,5 +96,5 @@ class MarketEnvironment:
         number_of_agents = len(retail_traders) + len(institutional_investors)
         normalized_excess_demand = (demand_from_retail + demand_from_hf) / number_of_agents
         self.excess_demand = normalized_excess_demand
-        print("Market Excess Demand is: ", self.excess_demand)
+        logger.debug("Market excess demand: %s", self.excess_demand)
         return demand_from_retail, demand_from_hf

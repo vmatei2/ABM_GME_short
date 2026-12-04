@@ -1,8 +1,6 @@
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
-import random
-import matplotlib.pyplot as plt
 import numpy as np
 from classes.MarketEnvironment import MarketEnvironment
 
@@ -11,7 +9,8 @@ class MarketEnvironmentTestCase(unittest.TestCase):
         self.initialPrice = 100
         self.price_history = []
         self.start_date = datetime(2023, 1, 1)
-        self.market = MarketEnvironment(self.initialPrice, 'Market Test', self.price_history, self.start_date)
+        self.market = MarketEnvironment(self.initialPrice, 'Market Test', self.price_history, self.start_date,
+                                        rng=np.random.default_rng(2))
 
     def test_update_market(self):
         #  Mocking retail traders and institution investors
@@ -25,9 +24,6 @@ class MarketEnvironmentTestCase(unittest.TestCase):
             'hf1': MagicMock(demand=5),
             'hf2': MagicMock(demand=15)
         }
-
-        #  set a fixed random number for consistent test results
-        random.seed(0.1234)
 
         demand_retail, demand_hf = self.market.update_market(retail_traders, inst_investors)
 
@@ -68,8 +64,6 @@ class MarketEnvironmentTestCase(unittest.TestCase):
         retail_agents = {}
         for i in range(num_agents):
             retail_agents[i] = MagicMock()
-        # seed for consistent results
-        np.random.seed(2)
         selected_agents = self.market.select_participating_agents(average_commitment_value, retail_agents)
         self.assertGreaterEqual(len(selected_agents), 1)
 
