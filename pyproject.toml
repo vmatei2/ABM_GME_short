@@ -3,7 +3,7 @@ name = "abm-gme-short"
 version = "0.1.0"
 description = "Agent-based model of the January 2021 GameStop short squeeze (Edinburgh MSc thesis, 2022)"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = [
     "matplotlib>=3.8",
     "networkx>=3.2",

@@ -20,7 +20,8 @@ most default parameters changed in 2023. Use the `thesis-2022` tag to inspect th
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/). Dependencies are pinned in `uv.lock`.
+Requires [uv](https://docs.astral.sh/uv/) ≥ 0.13, which installs the pinned Python (3.15, see `.python-version`) by itself.
+Dependencies are pinned in `uv.lock`.
 
 ```bash
 uv sync                 # create .venv with the locked dependencies
