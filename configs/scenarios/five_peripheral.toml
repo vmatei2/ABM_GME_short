@@ -1,0 +1,3 @@
+# Five influencers on the lowest-degree nodes ("leaves", 20 Mar 2023).
+n_influencers = 5
+influencer_placement = "peripheral"

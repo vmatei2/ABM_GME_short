@@ -1,0 +1,4 @@
+# The "updated Deffuant" rule of the 2022 thesis with the 2023 market and hedge funds (20 Mar 2023 comparison).
+n_influencers = 5
+opinion_rule = "dissertation"
+confidence_rule = "symmetric"

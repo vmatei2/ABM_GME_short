@@ -1,0 +1,3 @@
+# Single influencer on a node of median degree (Mar 2023).
+n_influencers = 1
+influencer_placement = "median"
