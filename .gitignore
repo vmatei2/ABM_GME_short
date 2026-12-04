@@ -1,2 +1,23 @@
-# Project exclude paths
-/venv/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+
+# Simulation outputs (written by runs, never committed)
+results/
+images/
+logs/
+*.log
+results_dict.josn
+ofat_sa_results
+sensitivit*_analysis_*
+
+# Raw Kaggle WSB data (large, licensed separately)
+kaggleData/
