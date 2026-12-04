@@ -92,11 +92,11 @@ def plot_gamma_variation(all_gammas, stock_prices):
     plt.figure(figsize=(10, 10))
     plt.plot(stock_prices, all_gammas)
     plt.xlabel("Stock Price", fontsize=18)
-    plt.ylabel("Gamma ($\Gamma$)", fontsize=18)
+    plt.ylabel(r"Gamma ($\Gamma$)", fontsize=18)
     plt.xticks([i for i in stock_prices if i % 10 == 0], fontsize=15)
     plt.yticks(fontsize=15)
     plt.xlim(0, 140)
-    plt.title("Variation of $\Gamma$ with stock price for an option with $K=60$", fontsize=20)
+    plt.title(r"Variation of $\Gamma$ with stock price for an option with $K=60$", fontsize=20)
     plt.savefig("../images/variation_of_gamma")
     plt.show()
 

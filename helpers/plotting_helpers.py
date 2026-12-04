@@ -2,10 +2,8 @@ import collections
 import networkx as nx
 import numpy as np
 import pandas as pd
-import yfinance as yf
 import matplotlib.pyplot as plt
 import seaborn as sns
-import graph_tool.all as gt
 from matplotlib.lines import Line2D
 
 from helpers.calculations_helpers import extract_values_counts_as_lists, rescale_array, calculate_percentage_change
@@ -274,6 +272,7 @@ def plot_institutional_investors_decisions(decision_dict, dates):
 def visualise_network(G, threshold, title, axs, use_graph_tool=False):
     fig = plt.figure(figsize=(8, 8))
     if use_graph_tool:
+        import graph_tool.all as gt  # optional dependency, see network_helpers.nx2gt
         graph = nx2gt(G)
         deg = graph.degree_property_map("total")  # undirected graph so we are only working with total degrees
         deg.a = 4 * (np.sqrt(deg.a) * 0.5 + 0.4)
@@ -429,7 +428,7 @@ def barplot_options_bought(dates, options_bought):
         else:
             dates_new.append(" ")
     options_bought = options_bought[:43]
-    sns.barplot(dates, options_bought, ax=ax)
+    sns.barplot(x=dates, y=options_bought, ax=ax)
     plt.xlabel("Dates", fontsize=16)
     plt.xticks(rotation=45, fontsize=13)
     plt.yticks(fontsize=13)
@@ -547,6 +546,7 @@ def create_plot_pct_change(commitment_evos, squeezes_triggered, influencer_vals)
 
 
 if __name__ == '__main__':
+    import yfinance as yf  # optional dependency: uv sync --extra data
     sns.set_style("darkgrid")
     gme_ticker = "GME"
     gme = yf.Ticker(gme_ticker)

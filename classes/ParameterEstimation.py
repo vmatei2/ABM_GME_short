@@ -1,5 +1,4 @@
 import datetime
-import yfinance as yf
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
@@ -7,7 +6,6 @@ import seaborn as sns
 from classes.MarketEnvironment import MarketEnvironment
 from classes.SimulationClass import SimulationClass, start_simulation
 from helpers.calculations_helpers import rescale_array
-from helpers.plotting_helpers import get_price_history, select_closing_prices
 
 sns.set_style('darkgrid')
 
@@ -66,16 +64,5 @@ class ParameterEstimation:
 
 
 if __name__ == '__main__':
-    start_date = datetime.datetime(2020, 12, 7)
-    gme = yf.Ticker("GME")
-    gme_price_history = get_price_history(gme, "2020-11-15", "2020-12-08")
-    gme_price_history = select_closing_prices(gme_price_history)
-    market_environment = MarketEnvironment(initial_price=16.35, name="Parameter Estimation Environment",
-                                           price_history=gme_price_history, start_date=start_date)
-    simulation = SimulationClass(time_steps=100, N_agents=10000, N_institutional_investors=200, m=4,
-                                 market_environment=market_environment, miu=0.17, commitment_scaler=1.5,
-                                 volume_threshold=0.97, fundamental_price_inst_inv=1, lambda_parameter=1.75)
     estimation = ParameterEstimation()
-    gme_price_history = get_price_history(gme, "2020-11-15", "2021-02-08")
-    gme_price_history = select_closing_prices(gme_price_history)
     estimation.estimate_lambda()

@@ -1,0 +1,28 @@
+[project]
+name = "abm-gme-short"
+version = "0.1.0"
+description = "Agent-based model of the January 2021 GameStop short squeeze (Edinburgh MSc thesis, 2022)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.8",
+    "networkx>=3.2",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "seaborn>=0.13",
+    "statsmodels>=0.14",
+]
+
+[project.optional-dependencies]
+# Only needed to re-download the bundled GME price data (scripts/fetch_gme_prices.py).
+data = ["yfinance>=0.2.40"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
