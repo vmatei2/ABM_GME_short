@@ -18,7 +18,7 @@ def test_small_simulation_runs_end_to_end():
     simulation = SimulationClass(time_steps=10, N_agents=200, N_institutional_investors=20, m=4,
                                  market_environment=market, miu=0.5, commitment_scaler=1.5, volume_threshold=0.93,
                                  fundamental_price_inst_inv=0.1, lambda_parameter=1.75, n_influencers=3,
-                                 commitment=(0.3, 0.6), d_parameter=0.6)
+                                 commitment=(0.3, 0.6), confidence_threshold=0.3)
     prices, average_commitment, hf_decisions = simulation.run_simulation(halt_trading=True)
 
     assert len(prices) == 10

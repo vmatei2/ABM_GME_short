@@ -11,16 +11,16 @@ class TestSimulationClass(unittest.TestCase):
         self.simulation = SimulationClass(time_steps=100, N_agents=100, N_institutional_investors=10, m=3,
                                           market_environment=test_market, miu=0.5, commitment_scaler=0.8,
                                           volume_threshold=0.8, fundamental_price_inst_inv=100, lambda_parameter=0.2,
-                                          n_influencers=5, commitment=(0.3, 0.6), d_parameter=None)
+                                          n_influencers=5, commitment=(0.3, 0.6), confidence_threshold=None)
 
     def test_create_initial_network(self):
         # Test if the initial network is created correctly
         n_influencers = 5
         commitment = (0.3, 0.6) # we pass in the two variables for sampling when creating the agent network with comimtment vals in-between
-        d_parameter = None
+        confidence_threshold = None
 
         social_media_agents, average_degree = self.simulation.create_initial_network(n_influencers, commitment,
-                                                                                     d_parameter)
+                                                                                     confidence_threshold)
 
         # Check the number of agents in the network
         self.assertEqual(len(social_media_agents), self.simulation.N_agents)

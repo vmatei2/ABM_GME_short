@@ -13,13 +13,16 @@ class MarketEnvironment:
     Volume calculated through select_participating_agents
     date is tracked, market gets closed at the weekend
     """
-    def __init__(self, initial_price, name, price_history, start_date, rng=None):
+    def __init__(self, initial_price, name, price_history, start_date, rng=None, price_impact=1.09,
+                 participation_scaler=1.5, participation_noise=0.012):
         self.rng = rng if rng is not None else np.random.default_rng()
+        self.participation_scaler = participation_scaler
+        self.participation_noise = participation_noise
         self.name = name
         self.initial_price = initial_price
         self.current_price = initial_price
         self.excess_demand = {}
-        self.tau = 1.09  # noise term for updating market price
+        self.tau = price_impact  # price impact of normalised excess demand
         self.price_history = price_history
         self.simulation_history = {}
         self.date = start_date
@@ -71,8 +74,8 @@ class MarketEnvironment:
         for id, agent in retail_agents.items():
             probabilities_dict[id] = all_agent_probabilities[i]
             i += 1
-        commitment_scaler = 1.5
-        noise_term = 0.012  #random.uniform(0.01, 0.015)
+        commitment_scaler = self.participation_scaler
+        noise_term = self.participation_noise
         threshold = average_commitment_value * commitment_scaler + noise_term
         # the line below loops over all probabilities and selects the ids of agents simply based on the thresholdf
         participating_agent_ids = [id for id, value in probabilities_dict.items() if value < threshold]

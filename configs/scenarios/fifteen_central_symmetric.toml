@@ -1,0 +1,4 @@
+# Baseline with the standard (symmetric) bounded-confidence check instead of the one-sided check used since
+# Feb 2023. Not part of the 2023 analysis: tests whether the one-sided check drives the results.
+n_influencers = 15
+confidence_rule = "symmetric"

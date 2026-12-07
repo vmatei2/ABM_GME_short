@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+from classes.SimulationConfig import SimulationConfig
 from helpers.calculations_helpers import check_and_convert_imaginary_number
 
 
@@ -14,8 +15,10 @@ class InstitutionalInvestor:
     The above will be completed through an implementation of Asset Pricing under Prospect Theory
     """
 
-    def __init__(self, id, demand, fundamental_price, lambda_parameter, rng=None):
+    def __init__(self, id, demand, fundamental_price, lambda_parameter, rng=None, params=None):
         self.rng = rng if rng is not None else np.random.default_rng()
+        self.params = params if params is not None else SimulationConfig()
+        self.last_v_gain = self.last_v_loss = None  # prospect-theory values of the latest decision
         self.id = id
         self.demand = demand
         self.fundamental_price = fundamental_price
@@ -31,11 +34,13 @@ class InstitutionalInvestor:
         :return:
         """
         short_gme = self.utility_function(current_price, price_history)
-        multiplier = 0.2  # parameter to multiply hf opinion when updating in face of risk
+        multiplier = self.params.hf_short_multiplier  # share of |demand| added to the short each time
         if (short_gme and self.still_involed):
             updated_value = self.demand - (multiplier * abs(self.demand))
             self.demand = updated_value
-        elif (current_price > 10):
+        elif current_price > self.params.hf_close_min_price:
+            # May 2023: funds closed near their fundamental value because x**alpha shrinks for x < 1; closing is
+            # only allowed above this price (the 2023 notes say "above the start price"; the code has always used 10)
             self.still_involed = False
             self.demand = 0  # closes position, so should no longer influence the market
         return short_gme
@@ -53,8 +58,8 @@ class InstitutionalInvestor:
         :param price_history: extracting previous price from this
         :return:
         """
-        p_gain = 0.9  # use in dissertation "such that p_gain + p_loss = 1 "
-        p_loss = 0.1
+        p_gain = self.params.hf_p_gain  # "such that p_gain + p_loss = 1"
+        p_loss = round(1 - p_gain, 12)
         fundamentalist_weight = 1
         chartist_weight = 2.55
         noise_weight = 1
@@ -79,9 +84,7 @@ class InstitutionalInvestor:
         V_gain = check_and_convert_imaginary_number(V_gain)
 
         should_gamble = V_gain > V_loss
-
-        if not should_gamble:
-            break_here = 0;
+        self.last_v_gain, self.last_v_loss = V_gain, V_loss
 
         return should_gamble
 

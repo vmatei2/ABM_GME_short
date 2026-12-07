@@ -46,7 +46,7 @@ def test_master_config_file_matches_code_defaults():
     assert SimulationConfig.from_toml(REPO_ROOT / "configs" / "master.toml") == SimulationConfig()
 
 
-@pytest.mark.parametrize("config", [SimulationConfig(), SimulationConfig(seed=3, network_seed=None, d_parameter=None)])
+@pytest.mark.parametrize("config", [SimulationConfig(), SimulationConfig(seed=3, network_seed=None, confidence_rule="symmetric", halt_commitment_reset=(0.12, 0.2))])
 def test_config_round_trips_through_toml(tmp_path, config):
     path = tmp_path / "config.toml"
     path.write_text(config.to_toml())

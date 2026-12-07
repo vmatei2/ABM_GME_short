@@ -1,7 +1,7 @@
 from classes.RedditInvestorTypes import RedditInvestorTypes
 from classes.RedditTrader import RedditTrader
 import numpy as np
-from helpers.calculations_helpers import probably
+from classes.SimulationConfig import SimulationConfig
 
 
 class RegularRedditTrader(RedditTrader):
@@ -9,19 +9,17 @@ class RegularRedditTrader(RedditTrader):
     Child class of "RedditTradder" parent class implementing the behaviour of such agents in the market and inheriting the common properties of the reddit trader
     """
 
-    def __init__(self, id, neighbours_ids, commitment, investor_type=None, commitment_scaler=None, d=None, rng=None):
+    def __init__(self, id, neighbours_ids, commitment, investor_type=None, commitment_scaler=None, d=None, rng=None,
+                 params=None):
         # all randomness goes through one shared numpy Generator so a run is reproducible from its seed
         self.rng = rng if rng is not None else np.random.default_rng()
+        self.params = params if params is not None else SimulationConfig()  # behavioural constants
         demand = 0  # an agent's initial demand
         commitment = self.rng.uniform(commitment[0], commitment[1])  # if we pass in the commitment, we want to
         # randomly choose from lower/upper band
-        if d is not None:
-            self.d = 0.3
-        else:
-            self.d = 0  # random.uniform(0.3, 0.6)  # threshold for difference in commitment to be too high - or
-            # confidence
-        # interval value - random choice rather than set values as all agents will be slightly different,
-        # hence we want thought processes to be heterogeneous
+        # bounded-confidence threshold (gamma): interaction is skipped when the commitment gap reaches it. The thesis
+        # sampled it per agent from U[0.1, 0.3]; since Jan 2023 it is one value for everyone (config.confidence_threshold)
+        self.d = d if d is not None else 0
         self.b = self.rng.uniform(-1, 1)  # gives the strength of the force calculated as simply (
         # current price - moving_average)
         self.expected_price = 0
@@ -35,7 +33,7 @@ class RegularRedditTrader(RedditTrader):
         self.post_halting_decisions['over 0.5 commitment'] = 0
         self.post_halting_decisions['long-term'] = 0
         self.post_halting_decisions['short-term-price-go-up'] = 0
-        self.fundamental_price = 10  # used to be random.uniform, however fixating to see difference, remove unnecessary complexity
+        self.fundamental_price = self.params.retail_fundamental_price  # U[10, 50] in the thesis, fixed since Jan 2023
         super().__init__(id, neighbours_ids, demand, commitment, investor_type)
 
     def update_commitment(self, agents, miu):
@@ -55,36 +53,43 @@ class RegularRedditTrader(RedditTrader):
         :param miu: scaling
         parameter :return:
         """
+        p = self.params
         neighbour_choice_id = self.neighbours_ids[self.rng.integers(len(self.neighbours_ids))]  # randomly pick one neighbour for the interaction
         neighbour = agents[neighbour_choice_id]
+        if p.reset_probability > 0 and self.rng.random() < p.reset_probability:
+            # spontaneous loss of belief (Apr 2023); off by default, superseded by commitment_decay
+            self.commitment = p.reset_value
+            return
         neighbour_commitment_value = 0
-        # if probably(0.001): # with a 10% probability, each agent randomly decreases his commitment to 0.2 and exits the function
-        #     self.commitment = 0.2
-        #     return
         for id in self.neighbours_ids:
             neighbour_commitment_value += agents[id].commitment
         average_neighbour_commitment = neighbour_commitment_value / len(self.neighbours_ids)
-        if neighbour.commitment - self.commitment >= self.d:
-            # this happens in the case when the difference in commitment between the agent and its neighbours is too
-            # big - therefore we do not update opinion at this time point
+        gap = neighbour.commitment - self.commitment
+        if p.confidence_rule == "symmetric":
+            gap = abs(gap)
+        if gap >= self.d:
+            # the difference in commitment with the chosen neighbour is too big: no update at this time point
+            return
+        if p.opinion_rule == "dissertation":
+            # 2022 thesis rule: only this agent moves, always upwards from the neighbourhood average, no decay
+            self.commitment = min(average_neighbour_commitment + miu * abs(self.commitment - average_neighbour_commitment), 1)
+            return
+
+        # otherwise, let's update this agent's opinion (being influenced)
+        updated_commitment = self.commitment + miu * (average_neighbour_commitment - self.commitment)
+        if neighbour.investor_type == RedditInvestorTypes.FANATICAL:
+            # fanatical / influential traders do not update their opinion
             pass
         else:
-
-            # otherwise, let's update this agent's opinion (being influenced)
-            updated_commitment = self.commitment + miu * (average_neighbour_commitment - self.commitment)
-            if neighbour.investor_type == RedditInvestorTypes.FANATICAL:
-                # fanatical / influential traders do not update their opinion
-                pass
-            else:
-                # pass
-                neighbour.commitment = neighbour.commitment + miu * (self.commitment - neighbour.commitment)
-            neighbour.commitment = min(neighbour.commitment, 1)
-            updated_commitment = updated_commitment * 0.995  # multiply commitment by a small factor so it decreases exponentially in the scenario with no influencers
-            self.commitment = min(updated_commitment, 1)
+            neighbour.commitment = neighbour.commitment + miu * (self.commitment - neighbour.commitment)
+        neighbour.commitment = min(neighbour.commitment, 1)
+        # multiply by a factor < 1 so commitment decays exponentially when nothing sustains it (no influencers)
+        updated_commitment = updated_commitment * p.commitment_decay
+        self.commitment = min(updated_commitment, 1)
 
     def act_if_trading_halted(self, current_price, price_history, white_noise):
         if self.has_trading_been_halted:
-            if self.commitment > 0.5:  # 0.3 / 0.4
+            if self.commitment > self.params.buy_threshold:
                 self.demand = self.commitment_scaler * self.commitment
             else:
                 self.decision_based_on_personal_strategy(current_price, price_history, white_noise)
@@ -116,15 +121,17 @@ class RegularRedditTrader(RedditTrader):
         if trading_halted:
             self.act_if_trading_halted(current_price, price_history, white_noise)
             return
+        p = self.params
         if self.bought_option:  # not doing anything if we have bought an option already
             return
-        if self.commitment > 0.6 and average_network_commitment > 0.55:
-            self.demand = 100 * self.commitment  # buys options
+        if self.commitment > p.option_commitment_threshold and average_network_commitment > p.option_network_threshold:
+            # "YOLO trader": buys options once, regardless of market conditions
+            self.demand = p.option_multiplier * self.commitment
             self.bought_option = True
-            return
-        elif self.commitment > 0.5:
-            self.demand = self.commitment_scaler * self.commitment  # slightly committed, still considers technical analysis
-        elif self.commitment < 0.5:
+            return 1  # counted as an option purchase by the simulation
+        elif self.commitment > p.buy_threshold:
+            self.demand = self.commitment_scaler * self.commitment  # committed: buys without analysis
+        elif self.commitment < p.buy_threshold:
             self.decision_based_on_personal_strategy(current_price, price_history, white_noise)
         if self.demand != 0:
             self.demand_history.append(self.demand)
@@ -139,7 +146,7 @@ class RegularRedditTrader(RedditTrader):
         """
         # below if statement considers whether the agent is simply looking for a quick profit, get in-get out or
         # believe in GME
-        rolling_average_window_length = 5
+        rolling_average_window_length = self.params.chartist_window
         rolling_average = self.compute_rolling_average(price_history, rolling_average_window_length)
         expected_price = current_price + self.b * (current_price - rolling_average) + white_noise
         self.expected_price = expected_price

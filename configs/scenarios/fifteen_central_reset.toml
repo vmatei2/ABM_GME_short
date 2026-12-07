@@ -1,0 +1,5 @@
+# Baseline with the April 2023 decline mechanism instead of the May 2023 one: each update has a 0.1% chance
+# of resetting commitment to 0.2, and no decay. May 2023: keep both options and decide later.
+n_influencers = 15
+reset_probability = 0.001
+commitment_decay = 1.0

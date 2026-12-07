@@ -44,10 +44,12 @@ def store_commitment_values_split_into_groups(commitment_this_round, trading_day
 class SimulationClass:
     def __init__(self, time_steps, N_agents, N_institutional_investors, m, market_environment, miu,
                  commitment_scaler, volume_threshold, fundamental_price_inst_inv, lambda_parameter, n_influencers,
-                 commitment, d_parameter=None, rng=None, network_seed=2):
+                 commitment, confidence_threshold=None, rng=None, network_seed=2, params=None):
         # One numpy Generator drives every random draw in the run (agents, market, network if network_seed is None),
         # so a run is fully determined by its seed. The market environment should share the same Generator.
         self.rng = rng if rng is not None else np.random.default_rng()
+        # behavioural constants (thresholds, hedge-fund rule, opinion rule, ...); defaults reproduce master
+        self.params = params if params is not None else SimulationConfig()
         # The thesis and the 2023 runs always used the same Barabasi-Albert graph (seed 2); None draws it from rng.
         self.network_seed = network_seed if network_seed is not None else int(self.rng.integers(2 ** 32))
         self.N_agents = int(N_agents)  # number of participating retail traders in the simulation
@@ -62,7 +64,7 @@ class SimulationClass:
         self.lambda_parameter = lambda_parameter
         self.fundamental_price_inst_inv = fundamental_price_inst_inv
         self.social_media_agents, self.average_degree = self.create_initial_network(n_influencers, commitment,
-                                                                                    d_parameter, )  # the initial network of social media agents,
+                                                                                    confidence_threshold)  # the initial network of social media agents,
         # we already have a few central nodes network is set to increase in size and add new agents throughout the
         # simulation
         self._agent_ids = list(self.social_media_agents.keys())  # cached: rebuilt only when agents are added
@@ -70,24 +72,41 @@ class SimulationClass:
         self.trading_halted = False
         self.history = {}  # filled by run_simulation
 
+    @staticmethod
+    def influencer_ranks(n_nodes, n_influencers, placement):
+        """Degree ranks (0 = highest degree) of the nodes made influencers.
+
+        central: the n highest-degree hubs (thesis and paper). peripheral: the n lowest-degree nodes ("leaves",
+        Mar 2023 scenarios). median: n nodes centred on the median degree ("intermediate degree" scenario, Mar 2023).
+        """
+        n_influencers = min(n_influencers, n_nodes)
+        if placement == "central":
+            return set(range(n_influencers))
+        if placement == "peripheral":
+            return set(range(n_nodes - n_influencers, n_nodes))
+        start = max(0, n_nodes // 2 - n_influencers // 2)
+        return set(range(start, start + n_influencers))
+
     def create_initial_network(self, n_influencers, commitment, d=None):
         barabasi_albert_network = nx.barabasi_albert_graph(n=self.N_agents, m=self.m, seed=self.network_seed)
         sorted_node_degree_pairs = get_sorted_degree_values(barabasi_albert_network)
         social_media_agents = {}
+        influencer_ranks = self.influencer_ranks(len(sorted_node_degree_pairs), n_influencers,
+                                                 self.params.influencer_placement)
         for i, node_id_degree_pair in enumerate(sorted_node_degree_pairs):
             node_id = node_id_degree_pair[0]
             node_neighbours = list(barabasi_albert_network.neighbors(node_id))
-            if i < n_influencers:  # defining 5 largest nodes as being the influential ones in the network
+            if i in influencer_ranks:
                 agent = InfluentialRedditUser(id=node_id, neighbours_ids=node_neighbours,
                                               market_first_price=self.market_environment.initial_price,
                                               investor_type=RedditInvestorTypes.FANATICAL, rng=self.rng)
             else:
                 investor_type = [RedditInvestorTypes.LONGTERM, RedditInvestorTypes.RATIONAL_SHORT_TERM]
-                investor_type_probabilities = [0.5, 0.5]
+                investor_type_probabilities = [1 - self.params.share_chartists, self.params.share_chartists]
                 agent = RegularRedditTrader(id=node_id, neighbours_ids=node_neighbours,
                                             investor_type=investor_type[self.rng.choice(2, p=investor_type_probabilities)],
                                             commitment_scaler=self.commitment_scaler, d=d, commitment=commitment,
-                                            rng=self.rng)
+                                            rng=self.rng, params=self.params)
             social_media_agents[node_id] = agent
         degree_values = [v for k, v in sorted_node_degree_pairs]
         average_degree = sum(degree_values) / barabasi_albert_network.number_of_nodes()
@@ -105,10 +124,10 @@ class SimulationClass:
     def create_institutional_investors(self):
         institutional_investors = {}
         for i in range(self.N_institutional_investors):
-            institutional_investors[i] = InstitutionalInvestor(i, demand=-1,
+            institutional_investors[i] = InstitutionalInvestor(i, demand=self.params.hf_initial_demand,
                                                                fundamental_price=self.fundamental_price_inst_inv,
                                                                lambda_parameter=self.lambda_parameter,
-                                                               rng=self.rng)
+                                                               rng=self.rng, params=self.params)
         return institutional_investors
 
     @staticmethod
@@ -154,7 +173,8 @@ class SimulationClass:
         if new_id not in self.social_media_agents:
             # ensuring the random id chosen has not already been added to the agent dictionary
             new_agent = RegularRedditTrader(id=new_id, neighbours_ids=new_neighbours,
-                                            commitment=average_network_commitment, rng=self.rng)
+                                            commitment=(average_network_commitment, average_network_commitment),
+                                            rng=self.rng, params=self.params)
             self.social_media_agents[new_id] = new_agent
             self._agent_ids.append(new_id)
 
@@ -176,11 +196,20 @@ class SimulationClass:
                                                self.market_environment.price_history, white_noise, self.trading_halted)
                 if decision == 1:  # above function returns 1 when agent buys option
                     options_bought += 1
+        prospect_margins, wants_out = [], []
         for i in range(int(len(self.institutional_investors) / 2)):
             institutional_inv_agent = self.institutional_investors[int(self.rng.integers(len(self.institutional_investors)))]
+            was_short = institutional_inv_agent.still_involed
             decision = institutional_inv_agent.make_decision(self.market_environment.current_price,
                                                              self.market_environment.price_history)
             institutional_inv_decision_dict[trading_day].append(decision)
+            if was_short:
+                prospect_margins.append(institutional_inv_agent.last_v_gain - institutional_inv_agent.last_v_loss)
+                wants_out.append(not decision)
+        # mean V(gain) - V(loss) of the funds that were short when deciding: < 0 means closing wins
+        self.last_prospect_margin = float(np.mean(prospect_margins)) if prospect_margins else float('nan')
+        # share of those funds whose prospect-theory comparison says close (they only can above hf_close_min_price)
+        self.last_share_wanting_out = float(np.mean(wants_out)) if wants_out else float('nan')
         demand_from_retail, demand_from_hf = self.market_environment.update_market(participating_agents,
                                                                                    self.institutional_investors)
         return volume, demand_from_retail, demand_from_hf, options_bought
@@ -188,8 +217,9 @@ class SimulationClass:
     def run_simulation(self, halt_trading):
         trading_day = 0
         step = 0  # we are splitting the 100 days into 20 days steps
-        threshold = 0.65
+        threshold = self.params.influencer_buy_threshold
         agent_network_evolution_dict = {}
+        halted_days, prospect_margin_history, yolo_history, wanting_out_history = [], [], [], []
         average_commitment_history = []
         all_commitments_each_round = []
         commitment_changes = []
@@ -237,6 +267,10 @@ class SimulationClass:
                     demand_dict['institutional'].append(demand_hf)
                     volume_history.append(volume)
                     options_bought_history.append(options_bought)
+                    prospect_margin_history.append(self.last_prospect_margin)
+                    wanting_out_history.append(self.last_share_wanting_out)
+                    yolo_history.append(sum(1 for agent in self.social_media_agents.values()
+                                            if getattr(agent, 'bought_option', False)))
                 except TypeError as e:
                     # Exception being hit when it is a weekend and the market is closed in the simulation
                     # the market_interaction function returns nothing in this case
@@ -244,9 +278,12 @@ class SimulationClass:
 
                 trading_day += 1
                 logger.debug("Day %d: average network commitment %.4f", trading_day, average_network_commitment)
-                if volume >= (self.volume_threshold * self.N_agents) and halt_trading:
-                    agent_ids_to_be_deleted = self.halt_trading(commitment_threshold=0.65,
-                                                                commitment_lower_upper=[0.2, 0.2])
+                halted = bool(volume >= (self.volume_threshold * self.N_agents) and halt_trading)
+                halted_days.append(halted)
+                if halted:
+                    agent_ids_to_be_deleted = self.halt_trading(
+                        commitment_threshold=self.params.halt_commitment_threshold,
+                        commitment_lower_upper=list(self.params.halt_commitment_reset))
                     logger.info("Trading halted on day %d (volume %d)", trading_day, volume)
         logger.info("Final volume: %s", volume_history[-1])
         simulated_price = list(self.market_environment.simulation_history.values())
@@ -259,6 +296,10 @@ class SimulationClass:
             'options_bought': options_bought_history,
             'hf_involved': hf_involved_dict['involved'],
             'hf_closed': hf_involved_dict['closed'],
+            'yolo_traders': yolo_history,  # agents that have bought options so far
+            'hf_prospect_margin': prospect_margin_history,
+            'hf_share_wanting_out': wanting_out_history,
+            'halted': halted_days,  # True on the days a trading halt was triggered (after that day's trading)
             # kept for plotting only
             '_all_commitments_each_round': all_commitments_each_round,
             '_commitment_changes': commitment_changes,
@@ -274,10 +315,33 @@ class SimulationClass:
     def timeseries(self):
         """One row per simulated trading day, built from the last run_simulation call."""
         columns = ['price', 'average_commitment', 'volume', 'demand_retail', 'demand_institutional',
-                   'options_bought', 'hf_involved', 'hf_closed']
+                   'options_bought', 'yolo_traders', 'hf_involved', 'hf_closed', 'hf_prospect_margin',
+                   'hf_share_wanting_out', 'halted']
         frame = pd.DataFrame({column: self.history[column] for column in columns})
         frame.index.name = 'day'
         return frame
+
+    def summary(self, squeeze_price=250.0):
+        """Scalar outcomes of the last run, used by the phase-transition sweeps.
+
+        squeeze_price is the threshold of the 2023 analysis (check_squeeze_triggered): max price above it counts as
+        a squeeze. hf_all_closed is the alternative definition: every hedge fund closed its short.
+        """
+        ts = self.timeseries()
+        halts = ts.index[ts['halted']]
+        first_halt = int(halts[0]) if len(halts) else None
+        return {
+            'max_price': float(ts['price'].max()),
+            'day_of_max_price': int(ts['price'].idxmax()),
+            'final_price': float(ts['price'].iloc[-1]),
+            'first_halt_day': first_halt,
+            'price_at_first_halt': float(ts['price'].iloc[first_halt]) if first_halt is not None else None,
+            'n_halts': int(len(halts)),
+            'max_average_commitment': float(ts['average_commitment'].max()),
+            'yolo_traders': int(ts['yolo_traders'].iloc[-1]),
+            'hf_all_closed': bool(ts['hf_involved'].iloc[-1] == 0),
+            'squeeze_triggered': bool(ts['price'].max() > squeeze_price),
+        }
 
     def plot_results(self, gme_copy=None):
         """Draw every figure for the last run_simulation call. Kept out of the run so batches can skip it."""
@@ -327,7 +391,10 @@ def build_simulation(config: SimulationConfig, rng: np.random.Generator):
     gme_price_history = load_gme_closes(config.price_history_start, config.price_history_end)
     start_date = datetime.datetime.fromisoformat(config.start_date)
     market_environment = MarketEnvironment(initial_price=config.initial_price, name="GME Market Environment",
-                                           price_history=gme_price_history, start_date=start_date, rng=rng)
+                                           price_history=gme_price_history, start_date=start_date, rng=rng,
+                                           price_impact=config.price_impact,
+                                           participation_scaler=config.participation_scaler,
+                                           participation_noise=config.participation_noise)
     simulation = SimulationClass(time_steps=config.time_steps, N_agents=config.n_agents,
                                  N_institutional_investors=config.n_institutional_investors,
                                  m=config.m,
@@ -335,8 +402,9 @@ def build_simulation(config: SimulationConfig, rng: np.random.Generator):
                                  commitment_scaler=config.commitment_scaler, volume_threshold=config.volume_threshold,
                                  fundamental_price_inst_inv=config.fundamental_price_inst_inv,
                                  lambda_parameter=config.lambda_parameter, n_influencers=config.n_influencers,
-                                 d_parameter=config.d_parameter, commitment=config.initial_commitment,
-                                 rng=rng, network_seed=config.network_seed)
+                                 confidence_threshold=config.confidence_threshold,
+                                 commitment=config.initial_commitment,
+                                 rng=rng, network_seed=config.network_seed, params=config)
     return market_environment, simulation
 
 
@@ -459,7 +527,7 @@ def one_factor_at_a_time_sensitivity_analysis(n_reddit_agents_list, n_inst_inves
     return results_dict
 
 
-def run_x_simulations(n_simulations, d_parameters, n_influencers, commitment_vals):
+def run_x_simulations(n_simulations, n_influencers, commitment_vals):
     """
     Main function to run x number of simulations, and store simulation prices time series array of each simulation
     start_simulation can take in model parameter values, otherwise these are set to base values
@@ -471,7 +539,7 @@ def run_x_simulations(n_simulations, d_parameters, n_influencers, commitment_val
     squeeze_triggered = []
     for i in range(n_simulations):
         prices, market_env, sim_obj, avg_commitment_history, hf_decision_dict = start_simulation(
-            d_parameter=d_parameters[i], n_influencers=n_influencers, initial_commitment=tuple(commitment_vals))
+            n_influencers=n_influencers, initial_commitment=tuple(commitment_vals))
         simulation_prices.append(prices)
         simulation_commitments.append(avg_commitment_history)
         squeeze_triggered.append(check_squeeze_triggered(prices))
@@ -530,7 +598,6 @@ def log(influencer_vals=None, commitment_vals=None, is_start=None, elapsed_time=
 if __name__ == '__main__':
     sns.set_style("darkgrid")
     n_simulations = 1
-    d_parameters = np.linspace(0.3, 0.8, n_simulations)
     influencer_vals, commitment_vals, results_dict = set_initial_values()
     start = timer()
     log(influencer_vals=influencer_vals, commitment_vals=commitment_vals, is_start=True)
@@ -538,7 +605,6 @@ if __name__ == '__main__':
         results_dict[str(n_influencer)] = {}
         for commitment_pair in commitment_vals:
             all_simulations, all_commitments, squeeze_triggered = run_x_simulations(n_simulations,
-                                                                                    d_parameters=d_parameters,
                                                                                     n_influencers=n_influencer,
                                                                                     commitment_vals=commitment_pair)
 

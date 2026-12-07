@@ -1,0 +1,2 @@
+# The paper baseline (= master): 15 hub influencers, chosen in May 2023 after adding the 0.995 decay.
+n_influencers = 15
