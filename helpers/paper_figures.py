@@ -71,17 +71,11 @@ def scenario_overview(ts: pd.DataFrame, title: str = "") -> plt.Figure:
     return fig
 
 
-def _mean_and_ci(group: pd.core.groupby.SeriesGroupBy):
-    stats = group.agg(["mean", "std", "count"])
-    stats["ci"] = 1.96 * stats["std"] / np.sqrt(stats["count"])
-    return stats
-
-
 def phase_transition(runs: pd.DataFrame, x: str, fixed: dict, outcome: str = "squeeze_triggered",
                      xlabel: str | None = None) -> plt.Figure:
     """Outcome against one swept parameter, other parameters held at `fixed` (May 2023 analysis).
 
-    Left: share of runs with a squeeze (Wilson 95% interval). Right: max price, mean with 95% CI and every run.
+    Left: share of runs with a squeeze (Wilson 95% interval). Right: max price, median with IQR and every run.
     """
     subset = runs
     for key, value in fixed.items():
@@ -103,8 +97,11 @@ def phase_transition(runs: pd.DataFrame, x: str, fixed: dict, outcome: str = "sq
     left.set_xlabel(xlabel or x)
 
     right.scatter(subset[x], subset["max_price"], s=8, alpha=0.3, color="0.4")
-    stats = _mean_and_ci(subset.groupby(x)["max_price"])
-    right.errorbar(stats.index, stats["mean"], yerr=stats["ci"], marker="o", capsize=3, color="tab:red")
+    # outcomes are bimodal (squeeze or not), so show median and interquartile range rather than mean +- CI
+    quartiles = subset.groupby(x)["max_price"].quantile([0.25, 0.5, 0.75]).unstack()
+    right.errorbar(quartiles.index, quartiles[0.5], yerr=[quartiles[0.5] - quartiles[0.25], quartiles[0.75] - quartiles[0.5]],
+                   marker="o", capsize=3, color="tab:red", label="median, IQR")
+    right.legend(loc="lower right")
     right.set_yscale("log")
     right.set_ylabel("max price")
     right.set_xlabel(xlabel or x)
