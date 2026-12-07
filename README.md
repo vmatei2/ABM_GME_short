@@ -81,7 +81,8 @@ the parameters rather than from noise.
 - Run *k* of a batch uses child *k* of `SeedSequence(seed)` (`classes.SimulationConfig.run_seed_sequence`), so it
   doesn't depend on the batch size, and runs are independent streams.
 - `network_seed = 2` keeps the Barabási–Albert graph used in every run so far; `"none"` draws it from the run seed.
-- Same config + seed + commit + `uv.lock` ⇒ identical output (`tests/test_reproducibility.py`). Rerun any result
+- Same config + seed + commit + `uv.lock` ⇒ identical output on the same platform (`tests/test_reproducibility.py`).
+  Across CPU architectures, averages can differ in the last floating-point bit (numpy's SIMD summation). Rerun any result
   with `--config results/<run>/config.toml`.
 - Parameters live in `configs/*.toml` (fields of `classes.SimulationConfig`), including the behavioural rules and
   thresholds; the defaults reproduce `master` before they became configurable (`tests/test_golden_master.py`).

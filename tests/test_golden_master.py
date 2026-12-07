@@ -28,8 +28,10 @@ def test_default_config_reproduces_master(name):
     expected = pd.read_csv(FIXTURES / f"golden_{name}.csv", index_col="day")
     actual = simulation.timeseries()[expected.columns]
     # options_bought was always 0 on master because make_decision never returned 1; it is a counter only
+    # rtol 1e-12, not exact: numpy's SIMD summation differs in the last bit between Apple ARM and x86 (average
+    # commitment is a mean over all agents); any real change to the dynamics is many orders of magnitude larger
     pd.testing.assert_frame_equal(actual.drop(columns="options_bought"), expected.drop(columns="options_bought"),
-                                  check_exact=True, check_dtype=False)
+                                  check_exact=False, rtol=1e-12, atol=0, check_dtype=False)
 
 
 def test_mid_fixture_covers_a_halt_and_option_buying():
