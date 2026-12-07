@@ -17,6 +17,8 @@ short and use a prospect-theory rule to keep shorting or close out. The price mo
 
 `master` no longer reproduces the thesis figures: the opinion update, hedge-fund decision rule, post-halt demand and
 most default parameters changed in 2023. Use the `thesis-2022` tag to inspect the original code.
+[docs/model_changes_2023.md](docs/model_changes_2023.md) lists every change, why it was made, the config field that
+controls it, and the rerun of the 2023 analysis.
 
 ## Setup
 
@@ -51,8 +53,26 @@ Each call writes a folder under `results/` (git-ignored) holding:
 
 - `config.toml`: every parameter, including the seed
 - `metadata.json`: per-run seeds, git commit and whether the tree was dirty, Python and package versions, timings
-- `run_NNN/timeseries.csv`: price, average commitment, volume, demand, hedge funds involved, one row per day
+- `run_NNN/timeseries.csv`: one row per day: price, average commitment, volume, retail and institutional demand,
+  options bought and YOLO traders (agents that have bought options), hedge funds still short and closed, the
+  funds' prospect-theory margin and share wanting to close, and whether trading was halted
 - `run_NNN/plots/`, when `--plots` is given
+
+### Scenarios and sweeps
+
+`configs/scenarios/` holds the 2023 scenarios (no influencers, one hub, one median-degree node, 5 hubs, 5 peripheral,
+15 and 16 hubs, and variants of the opinion and commitment-decay rules). `scripts/sweep.py` runs configs over seeds
+and parameter grids in parallel and writes `runs.csv` (one row per run: max and final price, halts, whether every
+hedge fund closed, ...), `metadata.json` and figures:
+
+```bash
+uv run python scripts/sweep.py --scenarios configs/scenarios/*.toml --seed 2023 --seeds 20
+uv run python scripts/sweep.py --config configs/master.toml --seeds 20 \
+    --grid 'n_influencers=[6, 10, 14, 18, 22]' --grid 'initial_commitment=[[0.3, 0.4], [0.4, 0.5]]'
+```
+
+Cells share seeds (replicate *r* of every cell uses the same random stream), so differences between cells come from
+the parameters rather than from noise.
 
 ### Reproducibility
 
@@ -63,8 +83,8 @@ Each call writes a folder under `results/` (git-ignored) holding:
 - `network_seed = 2` keeps the Barabási–Albert graph used in every run so far; `"none"` draws it from the run seed.
 - Same config + seed + commit + `uv.lock` ⇒ identical output (`tests/test_reproducibility.py`). Rerun any result
   with `--config results/<run>/config.toml`.
-- Parameters live in `configs/*.toml` (fields of `classes.SimulationConfig`). Behavioural constants still hard-coded
-  in the agent classes are pinned by the recorded commit.
+- Parameters live in `configs/*.toml` (fields of `classes.SimulationConfig`), including the behavioural rules and
+  thresholds; the defaults reproduce `master` before they became configurable (`tests/test_golden_master.py`).
 
 In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), seed=0, miu=0.3)`.
 
@@ -73,7 +93,10 @@ In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), 
 - `classes/SimulationClass.py` – the simulation loop, `build_simulation` / `start_simulation`, and the older experiment
   drivers (sensitivity analysis, batches of runs)
 - `classes/SimulationConfig.py` – run parameters and seeding
-- `configs/` – parameter files; `scripts/run_simulation.py` – command-line runner
+- `configs/` – parameter files and `configs/scenarios/`; `scripts/run_simulation.py` – command-line runner;
+  `scripts/sweep.py` – parallel seeded sweeps
+- `helpers/paper_figures.py` – scenario overview, phase-transition and phase-diagram figures
+- `docs/model_changes_2023.md` – thesis → 2023 model changes and results
 - `classes/RegularRedditTrader.py`, `classes/InfluentialRedditTrader.py`, `classes/RedditTrader.py` – retail agents
 - `classes/InstitutionalInvestor.py` – hedge funds (prospect-theory decision rule)
 - `classes/MarketEnvironment.py` – price formation and participation
