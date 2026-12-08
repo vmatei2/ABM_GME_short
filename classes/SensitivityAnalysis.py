@@ -9,11 +9,14 @@ from helpers.plotting_helpers import extract_3d_plot_values, extract_prices_fixe
 
 
 def calculate_rmse(simulation_price_history, gme_price_history):
-    mse_array = np.square(np.subtract(simulation_price_history, gme_price_history))
-    rmse_array = np.sqrt(mse_array)
-    rmse = np.mean(rmse_array)
-    print("RMSE between values is: ", rmse)
-    return rmse
+    """Root mean squared error. Until 2026 this took the root before the mean, i.e. returned the mean absolute error."""
+    errors = np.subtract(simulation_price_history, gme_price_history)
+    return float(np.sqrt(np.mean(np.square(errors))))
+
+
+def calculate_mae(simulation_price_history, gme_price_history):
+    """Mean absolute error (what calculate_rmse used to return)."""
+    return float(np.mean(np.abs(np.subtract(simulation_price_history, gme_price_history))))
 
 
 def plot_sens_analysis_results(rmse_dict):

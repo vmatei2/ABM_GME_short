@@ -1,0 +1,4 @@
+# Reference with hedge funds holding no short position (they still count in the price normalisation).
+n_influencers = 16
+initial_commitment = [0.4, 0.5]
+hf_initial_demand = 0.0

@@ -18,7 +18,8 @@ def scenario_overview(ts: pd.DataFrame, title: str = "") -> plt.Figure:
     """Four panels for one run, all against simulation day (dotted lines = trading halts).
 
     (a) price with average commitment, (b) volume with price, (c) hedge funds still short and YOLO traders,
-    (d) share of short funds whose prospect-theory comparison V(gain) < V(loss) says close, and the mean margin
+    (d) share of the day's sampled decisions by short funds where prospect theory says close (they can only close
+    above hf_close_min_price; funds are sampled with replacement), and the mean margin
     V(gain) - V(loss) (symlog scale; dominated by a few large values).
     """
     fig, axes = plt.subplots(2, 2, figsize=(13, 8.5), sharex=True)
@@ -55,7 +56,7 @@ def scenario_overview(ts: pd.DataFrame, title: str = "") -> plt.Figure:
     ax = axes[1, 1]
     ax.plot(day, ts["hf_share_wanting_out"], color="black")
     ax.set_ylim(-0.02, 1.02)
-    ax.set_ylabel("share of short funds wanting out")
+    ax.set_ylabel("share of sampled decisions: close")
     twin = ax.twinx()
     twin.plot(day, ts["hf_prospect_margin"], color="tab:orange", alpha=0.7)
     twin.axhline(0, color="tab:orange", linewidth=0.6, linestyle="--")

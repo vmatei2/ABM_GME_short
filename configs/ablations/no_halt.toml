@@ -1,0 +1,4 @@
+# Reference without the volume-triggered trading halt.
+n_influencers = 16
+initial_commitment = [0.4, 0.5]
+halt_trading = false

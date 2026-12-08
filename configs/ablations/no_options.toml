@@ -1,0 +1,4 @@
+# Reference with no option buying (no agent can pass the own-commitment threshold).
+n_influencers = 16
+initial_commitment = [0.4, 0.5]
+option_commitment_threshold = 1.0

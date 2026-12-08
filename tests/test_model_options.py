@@ -95,3 +95,20 @@ def test_sweep_writes_one_row_per_run_and_is_reproducible(tmp_path):
     assert len(first) == 2 * 2 * 2
     assert set(first["initial_commitment"]) == {0.25, 0.45}
     pd.testing.assert_frame_equal(first.drop(columns="elapsed_seconds"), second.drop(columns="elapsed_seconds"))
+
+
+def test_ablation_configs_load():
+    from pathlib import Path
+    paths = sorted((Path(__file__).resolve().parent.parent / "configs" / "ablations").glob("*.toml"))
+    assert {p.stem for p in paths} == {"reference", "no_options", "zero_shorts", "no_halt"}
+    for path in paths:
+        assert SimulationConfig.from_toml(path).n_influencers == 16
+
+
+def test_summary_counts_funds_open_at_the_end():
+    _, _, simulation, _, _ = start_simulation(SMOKE, seed=1)
+    summary = simulation.summary()
+    open_funds = sum(fund.still_involed for fund in simulation.institutional_investors.values())
+    assert summary["hf_open_at_end"] == open_funds
+    assert summary["hf_all_closed"] == (open_funds == 0)
+    assert summary["price_multiple"] == pytest.approx(summary["max_price"] / SMOKE.initial_price)
