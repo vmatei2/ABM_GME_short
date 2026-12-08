@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameStop squeeze, rebuilt</title>
+<meta name="claude:search" content="A long-form illustrated explainer of an agent-based model of the January 2021 GameStop short squeeze. Readers move a price slider to trigger a hedge fund's margin call, watch commitment spread through a trader network, and compare simulation results from the 2023 model and a new market with positions, cash and margin calls. Newspaper graphics style: line charts, heatmaps and bar rows on white and Reddit orange.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a long-form explainer for a newcomer, at the standard of a financial paper's graphics desk
+   IDEA the paper's "Big Read" on the squeeze, rebuilt from the simulation's own numbers
+   PICTURE the real GME price climbing a full-bleed Reddit-orange band; then a feedback loop drawn as a machine
+   COLOUR white ground, ink, Reddit orange for the crowd, blue for funds buying back, grey for short selling
+   TYPE Archivo condensed for headlines and charts, Source Serif 4 for reading
+   LAYOUT title and deck across the top of the orange band, chart beneath full width; chapters below, text beside its graphic */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#121417,#e8ecf0);--muted:light-dark(#59626c,#a0aab4);--rule:light-dark(#e2e5e9,#2a3038);--panel:light-dark(#f5f6f8,#171b21);--hero:light-dark(#ff4500,#2b0e02);--heroInk:light-dark(#170700,#ffd8c4);--retail:light-dark(#e63e00,#ff7a45);--fund:light-dark(#1f5fd6,#7aa5ff);--forced:light-dark(#0a2a70,#bcd0ff);--short:light-dark(#8b949e,#77818c);--real:light-dark(#121417,#e8ecf0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+h1,h2,h3,.sans,button,label,figcaption,.nav,svg text,table{font-family:Archivo,"Arial Narrow",Arial,sans-serif;font-stretch:85%}
+h1{font-size:clamp(34px,5.4vw,56px);line-height:1.03;letter-spacing:-.02em;margin:0 0 14px;font-weight:800;text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.05;letter-spacing:-.015em;margin:0 0 12px;font-weight:750;text-wrap:balance}
+h3{font-size:19px;margin:24px 0 6px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--hero);color:var(--heroInk)}
+.deck{font-size:clamp(18px,2vw,21px);max-width:60ch;margin-bottom:8px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px 28px;margin:22px 0 4px;font-family:Archivo,Arial,sans-serif}
+.figs b{display:block;font-size:clamp(26px,3.2vw,36px);font-weight:800;line-height:1.05;white-space:nowrap}
+.figs span{font-size:14px;line-height:1.3;display:block}
+.figs span span{display:inline}
+.tbl td{white-space:nowrap}
+.tbl td:first-child{white-space:normal}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);font-size:15px;font-weight:600}
+.nav a{flex:none;text-decoration:none;color:var(--muted)}
+.nav a:hover,.nav a:focus-visible{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:start}
+.two.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+section+section{border-top:1px solid var(--rule)}
+.fig{position:relative;min-height:340px}
+.fig.tall{min-height:420px}
+.fig.short{min-height:260px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font-size:13px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.hero svg text{stroke:var(--hero);fill:var(--heroInk)}
+svg .lab{fill:var(--ink);font-weight:650}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.4}
+.title{font-family:Archivo,Arial,sans-serif;font-weight:700;font-size:17px;margin:0 0 4px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font:14px Archivo,Arial,sans-serif;color:var(--muted);margin:2px 0 6px}
+.key i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);padding:6px 9px;font:13px/1.35 Archivo,Arial,sans-serif;white-space:nowrap;display:none;z-index:3;box-shadow:0 2px 8px #0002}
+.panel{background:var(--panel);border:1px solid var(--rule);padding:18px;border-radius:4px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;font:15px Archivo,Arial,sans-serif;margin-bottom:12px}
+input[type=range]{width:100%;accent-color:var(--retail);height:44px}
+button{font-size:15px;font-weight:650;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--fund);outline-offset:2px}
+.acct{display:grid;gap:10px;font:15px Archivo,Arial,sans-serif}
+.meter{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center}
+.meter .bar{height:22px;background:var(--rule);border-radius:2px;overflow:hidden}
+.meter .bar i{display:block;height:100%}
+.meter b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.status{font:700 19px/1.3 Archivo,Arial,sans-serif;margin-top:6px;min-height:2.6em}
+.rows{display:grid;gap:8px;font:15px Archivo,Arial,sans-serif}
+.row{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) 4.2em;gap:12px;align-items:center}
+.row .track{position:relative;height:26px;background:var(--panel);border:1px solid var(--rule)}
+.row .track i{position:absolute;top:0;bottom:0;left:0}
+.row .track s{position:absolute;top:50%;height:2px;background:var(--ink);opacity:.55;transform:translateY(-50%)}
+.row .track u{position:absolute;top:3px;bottom:3px;width:3px;background:var(--ink)}
+.row b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row small{display:block;color:var(--muted);font-size:13px;line-height:1.25}
+.rowhead{font-size:13px;color:var(--muted)}
+.tbl{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:8px 8px;border-bottom:1px solid var(--rule);text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{font-weight:650;color:var(--muted);font-size:13px;vertical-align:bottom}
+.scroll{overflow-x:auto}
+.note{font-size:15px;color:var(--muted)}
+code,pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+pre{background:var(--panel);border:1px solid var(--rule);padding:14px;overflow-x:auto;border-radius:3px}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px 28px;margin-top:10px}
+.gloss div{border-top:3px solid var(--ink);padding-top:8px;font-size:16px}
+.gloss b{font-family:Archivo,Arial,sans-serif;display:block;font-size:17px}
+.heat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.legend-grad{height:10px;border-radius:2px;background:linear-gradient(90deg,var(--panel),var(--retail));max-width:240px}
+footer{background:var(--panel)}
+@media(max-width:860px){.two,.two.even,.heat{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 4em}.row .track{grid-column:1/-1;grid-row:2}.meter{grid-template-columns:7.5em minmax(0,1fr) 5.5em}.fig{min-height:300px}.tbl{font-size:13px}.tbl th,.tbl td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero band">
+  <div class="wrap">
+    <h1>The GameStop squeeze, rebuilt agent by agent</h1>
+    <p class="deck">In January 2021 a crowd of small traders sent GameStop's shares from $16 to almost $348 and forced professional short sellers to buy them back at a loss. This page follows a computer model of that crowd: how it was built, why its first version got the squeeze wrong, and what changed when every trader was given real shares, cash and a margin account.</p>
+    <div class="fig tall" id="heroFig"><svg role="img" aria-label="GameStop closing price, December 2020 to February 2021"></svg><div class="tip"></div></div>
+    <div class="figs">
+      <div><b id="fStart"></b><span>GameStop's close on 7 Dec 2020, where the simulations start</span></div>
+      <div><b id="fPeak"></b><span>highest close, 27 Jan 2021, <span id="fMult"></span> the start</span></div>
+      <div><b>&gt;100%</b><span>of the tradable shares had been sold short, as reported at the time</span></div>
+      <div><b>28 Jan</b><span>brokers stop customers from buying; the price falls by two thirds within a week</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Chapters"><a href="#shorting">Short selling</a><a href="#crowd">The crowd</a><a href="#old">The 2023 model</a><a href="#fix">The fix</a><a href="#run">One run</a><a href="#compare">Old vs new</a><a href="#influencers">Influencers</a><a href="#map">The map</a><a href="#next">Limits and next</a></nav>
+
+<main>
+<section class="band" id="shorting"><div class="wrap two">
+  <div>
+    <h2>Short sellers win when the price falls, and must buy when it rises</h2>
+    <p>A short seller borrows shares, sells them, and hopes to buy them back later for less. The broker holds the sale's proceeds plus some of the fund's own money as collateral. If the price rises, the fund's loss eats into that collateral. When its equity drops below a set share of the position's value (the <em>maintenance margin</em>, here 30%), the broker issues a <em>margin call</em>, and if the fund can't add money, the broker buys the shares back for it.</p>
+    <p>That forced buying pushes the price up further, which can trigger the next fund's margin call. This feedback loop is what makes a squeeze a <em>short</em> squeeze: the short sellers' own buying drives the price.</p>
+    <p class="note">Move the price. The account belongs to a fund that sold 1,000 shares short at $16.35 and put up capital equal to the sale. In the model each fund's own capital is between 1 and 8 times its short, so different funds hit their margin calls at different prices.</p>
+  </div>
+  <div class="panel" id="acct">
+    <div class="ctl"><span>Fund's capital:</span><button type="button" data-cap="1" aria-pressed="true">1× its short</button><button type="button" data-cap="3" aria-pressed="false">3×</button><button type="button" data-cap="8" aria-pressed="false">8×</button></div>
+    <label class="sans" for="px">Share price: <b id="pxOut"></b></label>
+    <input id="px" type="range" min="0" max="1000" value="150">
+    <div class="acct">
+      <div class="meter"><span>Cost to buy back</span><div class="bar"><i id="mCost" style="background:var(--short)"></i></div><b id="vCost"></b></div>
+      <div class="meter"><span>Fund's equity</span><div class="bar"><i id="mEq" style="background:var(--fund)"></i></div><b id="vEq"></b></div>
+      <div class="meter"><span>Required (30%)</span><div class="bar"><i id="mReq" style="background:var(--ink)"></i></div><b id="vReq"></b></div>
+    </div>
+    <p class="status" id="acctStatus" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<section class="band" id="crowd"><div class="wrap two">
+  <div>
+    <h2>An agent-based model builds the market from its traders</h2>
+    <p>Instead of writing one equation for the price, an agent-based model simulates thousands of individual traders, each following simple rules, and lets the price emerge from what they do. This one has 10,000 retail traders, connected the way people are on a forum such as Reddit's WallStreetBets: most have a few connections, a few have very many.</p>
+    <p>Each trader has a <em>commitment</em> to GameStop between 0 and 1. Every day traders compare notes with their neighbours and drift towards them, unless the gap is too large to bridge (a bounded-confidence model). Without encouragement, commitment fades. The most connected accounts are <em>influencers</em> whose commitment never wavers. When commitment spreads far enough, traders start to buy, and the most committed go all in: the model calls them <em>YOLO traders</em>.</p>
+    <p class="note">A small version of the network: 300 traders, 6 influencers (ringed), trading halt switched off. Darker orange means more committed.</p>
+  </div>
+  <div>
+    <div class="ctl"><button type="button" id="play" aria-pressed="false">Play</button><label for="day" class="sans" style="flex:1 1 12em">Day <b id="dayOut">0</b><input id="day" type="range" min="0" max="0" value="0"></label></div>
+    <div class="fig tall" id="netFig"><svg role="img" aria-label="Trader network coloured by commitment"></svg></div>
+  </div>
+</div>
+<div class="wrap gloss">
+  <div><b>Retail traders</b>Buy when committed (above 0.5), never sell while committed; below that they trade on a trend or on value.</div>
+  <div><b>YOLO traders</b>Commitment above 0.6 while the network average is above 0.55: they go all in, regardless of the price.</div>
+  <div><b>Hedge funds</b>2,000 funds start short. Each day they weigh gains against losses (prospect theory) and add to the short or close it.</div>
+  <div><b>Trading halt</b>When more than 93% of traders trade on one day, trading stops and most traders' commitment collapses.</div>
+</div></section>
+
+<section class="band" id="old"><div class="wrap two">
+  <div>
+    <h2>The 2023 model squeezed more often without short sellers</h2>
+    <p>In the 2023 version, each trader had a <em>demand score</em> and the price moved with the average score of the day's traders. A fund that gave up simply set its score to zero: it stopped pushing the price down, but it never bought any shares back.</p>
+    <p>An independent review of the code (December 2026) flagged this, and the test is simple: switch one mechanism off at a time and rerun. Without option buying there is never a squeeze. Without any short positions the squeeze happens <b id="oldZero"></b> of the time instead of <b id="oldRef"></b>. The hedge funds only ever held the price down, so what the model produced was a retail buying bubble, not a short squeeze.</p>
+    <p class="note">Each row: 20 simulations with 16 influencers and starting commitment between 0.4 and 0.5. A squeeze here means the price reaching at least five times its start. Bars show the share of runs with a squeeze, the line its 95% interval.</p>
+  </div>
+  <div><p class="title">Share of runs with a squeeze, 2023 model</p><div class="rows" id="oldRows"></div>
+    <p class="title" style="margin-top:26px">Same settings, two different endings</p><div class="key" id="k0"></div><div class="fig short" id="oldFig"><svg role="img" aria-label="Two runs of the 2023 model"></svg><div class="tip"></div></div>
+    <figcaption>Two runs of the 2023 reference setting (15 influencers), differing only in their random seed. In both, the funds' selling first pushes the price down to a few cents; in run 1 the crowd then lifts it to <span id="oldR0"></span>, in run 2 it never recovers. Log scale; dotted line: trading halt.</figcaption></div>
+</div></section>
+
+<section class="band" id="fix"><div class="wrap two">
+  <div>
+    <h2>The fix: give everyone shares, cash and a margin account</h2>
+    <p>The new <em>ledger market</em> keeps the network, the opinions, the influencers and the funds' decision rule, and replaces the price mechanism:</p>
+    <p><b>Retail traders</b> start with cash, choose how much of their wealth to hold in GameStop and buy or sell the difference, a quarter of the way each day. A position they already hold creates no new orders.</p>
+    <p><b>Hedge funds</b> start short, together, the whole float. They can only add to a short while they meet the margin rules and shares remain to borrow. Closing a short means <em>buying the shares back</em>. A fund whose equity falls below 30% of its short's value gets a margin call and buys everything back the next day.</p>
+    <p><b>A market maker</b> takes the other side of each day's net buying. Net buying of half the float raises the price by a factor of e (2.7); 30% of each move is permanent and the rest fades with a half-life of five days. So the price is a running sum of past orders, and every rally can be split exactly into retail buying, short selling and buying back.</p>
+  </div>
+  <figure style="margin:0"><div class="fig tall" id="loopFig"><svg role="img" aria-label="Diagram of the ledger market and the squeeze feedback loop"></svg></div><figcaption>The loop that makes a short squeeze: buying raises the price, the price raises the funds' losses, losses trigger margin calls, margin calls are more buying.</figcaption></figure>
+</div></section>
+
+<section class="band" id="run"><div class="wrap">
+  <h2>In one run, buying back lifts the price <span id="runMult"></span></h2>
+  <p>The reference setting: 15 hub influencers, starting commitment between 0.3 and 0.6, the first of the 20 seeded runs. Retail traders build up <span id="runRetail"></span> of the float over two months while the price drifts up. Then the first funds hit their margin calls, their buying triggers the next, and within days <span id="runCalled"></span> of the 2,000 funds have been forced out. Buying back accounts for <b id="runCover"></b> of the upward push at the peak. When the buying stops, most of its impact fades and the price falls back; the trading halt then sends the remaining crowd for the exit.</p>
+  <div class="two even">
+    <div><p class="title">Price, model and GameStop, by day from 7 December 2020</p><div class="key" id="k1"></div><div class="fig" id="priceFig"><svg role="img" aria-label="Simulated and real price"></svg><div class="tip"></div></div><figcaption>Log scale. The model is not fitted to the real price: its squeeze comes about two weeks later and peaks lower.</figcaption></div>
+    <div><p class="title">Where the price comes from</p><div class="key" id="k2"></div><div class="fig" id="srcFig"><svg role="img" aria-label="Log price change split by source"></svg><div class="tip"></div></div><figcaption>Change in log price since the start, split by whose orders caused it. The three parts add up to the dashed total.</figcaption></div>
+  </div>
+  <div class="two even" style="margin-top:22px">
+    <div><p class="title">Positions, as a share of the float</p><div class="key" id="k3"></div><div class="fig short" id="posFig"><svg role="img" aria-label="Short interest and retail holdings"></svg><div class="tip"></div></div></div>
+    <div><p class="title">Commitment and YOLO traders</p><div class="key" id="k4"></div><div class="fig short" id="comFig"><svg role="img" aria-label="Average commitment and share of YOLO traders"></svg><div class="tip"></div></div><figcaption>Dotted line: the trading halt.</figcaption></div>
+  </div>
+</div></section>
+
+<section class="band" id="compare"><div class="wrap two">
+  <div>
+    <h2>Now the short sellers make the squeeze</h2>
+    <p>The same four tests on the ledger market reverse the 2023 result. Without short positions there is no squeeze at all: retail buying alone takes the price only to about <b id="newZeroPeak"></b>. With them, the squeeze happens in <b id="newRef"></b> of runs.</p>
+    <p>The crowd going all in is still needed. Without it, retail buying never lifts the price far enough to set off the first margin calls (the price stops near <b id="newNoOptPeak"></b>). The crowd lights the fuse; the funds' forced buying is the explosion, <b id="newCover"></b> of the upward push at the peak. The trading halt now comes after the peak, so it no longer sets its height.</p>
+    <p class="note">20 runs per row, same seeds for both models. Orange: ledger market. Grey: 2023 model. Right: median peak price in the ledger market.</p>
+  </div>
+  <div><p class="title">Share of runs with a squeeze</p><div class="key" id="k5"></div><div class="rows" id="cmpRows"></div></div>
+</div></section>
+
+<section class="band" id="influencers"><div class="wrap two">
+  <div>
+    <h2>Fifteen influencers tip it; five cannot</h2>
+    <p>Two requirements from the 2023 discussions still hold in the ledger market: with no influencers the hedge funds win, and a handful of influencers is not enough. With 15 hubs the crowd builds enough buying to start the margin-call cascade in <b id="scRef"></b> of runs. How many influencers it takes depends mostly on how fast commitment fades, which is a weak point of the model (see the last chapter).</p>
+    <p>At these settings the outcome hardly depends on chance: the runs agree, and their peaks fall within a few dollars of each other. The other rows switch one mechanism off from the 15-hub reference. Without margin calls, funds still close voluntarily as their losses mount, and the squeeze survives but peaks lower. Blocking retail buying after a halt changes nothing here, because the halt comes after the peak. Making price impact permanent keeps the price up after the squeeze, unlike GameStop's.</p>
+    <p class="note">20 runs each. Bar: share with a squeeze; number: median peak price; buy-back share: median share of the upward push at the peak that came from funds buying back.</p>
+  </div>
+  <div class="scroll"><table class="tbl" id="scenTbl"><thead><tr><th>Setting</th><th>Squeeze</th><th>Median peak</th><th>Buy-back share</th><th>Funds forced out</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="map"><div class="wrap">
+  <h2>Across many settings, the new market squeezes with fewer influencers, and leaves less to chance</h2>
+  <p>Each cell is one combination of the number of hub influencers and the traders' starting commitment, with its share of runs that ended in a squeeze. In the 2023 model the boundary was a wide band where chance decided. In the ledger market the boundary is sharp: once the crowd reaches the all-in threshold, the margin-call cascade follows in every run, and below it nothing happens. So where the boundary lies is decided by the opinion model, not the market. The next chapter shows why that matters.</p>
+  <div class="heat">
+    <div><p class="title">2023 model</p><div class="fig" id="heatOld"><svg role="img" aria-label="Phase diagram, 2023 model"></svg><div class="tip"></div></div></div>
+    <div><p class="title">Ledger market</p><div class="fig" id="heatNew"><svg role="img" aria-label="Phase diagram, ledger market"></svg><div class="tip"></div></div></div>
+  </div>
+  <p class="note" id="heatNote"></p>
+</div></section>
+
+<section class="band" id="next"><div class="wrap two">
+  <div>
+    <h2>What this shows, and what it doesn't yet</h2>
+    <p>The ledger market answers the review's main objection: closing a short is now a purchase, and the funds' forced buying drives the squeeze. The flow accounting also says where every move came from.</p>
+    <p>It is still a model, set by hand rather than fitted. Its parameters were chosen so that no influencers means no squeeze, a handful is not enough, and the peak reaches a few hundred dollars. It has no options market, and options dealers' hedging is the main competing explanation. The funds' decision rule still compares price gaps in dollars, and there is one market maker with fixed depth.</p>
+    <p><b>The weakest part is now the crowd.</b> How many influencers are "needed" is set by how fast commitment fades, a rate chosen in 2023 and never measured. And the opinion model is all or nothing: once the average passes the threshold, traders keep going all in until the halt stops them (two thirds of the crowd in the run above, nearly all without the halt), where in reality only a minority bought. One permanently committed account per 700 traders also stands in for news, media and celebrity posts, which drove attention in January 2021 as much as any forum account.</p>
+    <p class="title" style="margin-top:18px">Does the crowd reach the all-in threshold?</p>
+    <div class="scroll"><table class="tbl" id="decayTbl"></table></div>
+    <p class="note">One run each, no trading halt: the highest average commitment reached, against the number of hub influencers and the rate at which commitment fades per update. Bold: the crowd passes 0.55 and goes all in.</p>
+  </div>
+  <div>
+    <h3>Next steps</h3>
+    <p><b>Options.</b> Real call options priced with Black–Scholes and a dealer who hedges them, to test a gamma squeeze against the short squeeze.</p>
+    <p><b>Data.</b> Short interest, options open interest and WallStreetBets activity, and fitting the model by simulated moments, then checking it on other events (AMC in 2021, GameStop in May 2024).</p>
+    <p><b>A better crowd.</b> Attention shocks timed to real news, traders with different thresholds so only part of the crowd goes all in, and fade and attention rates fitted to WallStreetBets activity, with influence measured as the share of the network reached rather than a count of hubs.</p>
+    <p><b>Robustness.</b> A version with no network, randomly placed influencers, several networks and a global sensitivity analysis, so the network's role can be shown rather than assumed.</p>
+  </div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <h3 style="margin-top:0">Reproduce it</h3>
+  <p class="note">Every number on this page comes from seeded simulations (seed 2023, replicate r of each setting), run with the code on GitHub: <a href="https://github.com/vmatei2/ABM_GME_short">github.com/vmatei2/ABM_GME_short</a>. Model details: docs/ledger_market.md; review and roadmap: docs/research_review.md, docs/roadmap.md.</p>
+  <pre><code>uv run python scripts/sweep.py --scenarios configs/ablations/*.toml --seed 2023 --seeds 20
+uv run python scripts/sweep.py --scenarios configs/ledger/*.toml --seed 2023 --seeds 20</code></pre>
+  <p class="note">GameStop prices: daily closes adjusted back to before the 2022 four-for-one split.</p>
+</div></footer>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = p => Math.round(p * 100) + '%';
+const money = v => '$' + (v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2));
+const observers = [];
+function watch(el, draw) { const ro = new ResizeObserver(() => draw()); ro.observe(el); observers.push(ro); }
+
+// ---------- generic line chart
+function niceTicks(lo, hi, n) {
+  const step0 = (hi - lo) / Math.max(n, 1), mag = 10 ** Math.floor(Math.log10(step0)), r = step0 / mag;
+  const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function lineChart(box, o) {
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const m = {l: 52, r: o.rightPad ?? 16, t: 12, b: 34};
+    const xs = o.series.flatMap(s => s.x), all = o.series.flatMap(s => s.y.filter(v => v != null && (!o.log || v > 0)));
+    const x0 = o.xmin ?? Math.min(...xs), x1 = o.xmax ?? Math.max(...xs);
+    let y0 = o.ymin ?? Math.min(...all), y1 = o.ymax ?? Math.max(...all);
+    const tf = o.log ? Math.log10 : v => v;
+    if (!o.log && o.ymin == null) y0 = Math.min(0, y0);
+    const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+    const Y = v => H - m.b - (tf(v) - tf(y0)) / (tf(y1) - tf(y0)) * (H - m.t - m.b);
+    let yt = o.log ? [0.01,0.1,1,10,100,1000].concat(y1 / y0 < 300 ? [2,5,20,50,200,500] : []).sort((a, b) => a - b).filter(v => v >= y0 && v <= y1) : niceTicks(y0, y1, W < 520 ? 4 : 6);
+    const xt = niceTicks(x0, x1, W < 520 ? 4 : 8);
+    let h = '';
+    yt.forEach(v => { h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${esc(o.yfmt ? o.yfmt(v) : v)}</text>`; });
+    xt.forEach(v => { h += `<text x="${X(v)}" y="${H - m.b + 20}" text-anchor="middle">${esc(o.xfmt ? o.xfmt(v) : v)}</text>`; });
+    h += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--muted)"/>`;
+    (o.vlines || []).forEach(v => { h += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-dasharray="2 4"/>`; });
+    if (o.zero) h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
+    o.series.forEach(s => {
+      let d = '', pen = false;
+      s.x.forEach((xv, i) => { const yv = s.y[i]; if (yv == null || (o.log && yv <= 0)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(xv).toFixed(1) + ' ' + Y(yv).toFixed(1); pen = true; });
+      if (s.fill) h += `<path d="${d}L${X(s.x[s.x.length - 1])} ${H - m.b}L${X(s.x[0])} ${H - m.b}Z" fill="${s.color}" opacity=".12"/>`;
+      h += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`;
+    });
+    (o.notes || []).forEach(n => {
+      if (W < 520 && n.wide) return;
+      const px = X(n.x), py = Y(n.y), ty = py + (n.dy ?? -26), anchor = n.anchor || (px > W * .7 ? 'end' : 'start');
+      h += `<line x1="${px}" y1="${py}" x2="${px}" y2="${ty + 4}" stroke="currentColor" opacity=".6"/><circle cx="${px}" cy="${py}" r="3.5" fill="currentColor"/><text class="lab" x="${px + (anchor === 'end' ? -4 : 4)}" y="${ty}" text-anchor="${anchor}">${esc(n.text)}</text>`;
+    });
+    h += `<line class="cross" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" opacity="0"/>`;
+    svg.innerHTML = h;
+    svg.style.color = o.noteColor || 'var(--ink)';
+    svg.onpointermove = e => {
+      const r = svg.getBoundingClientRect(), xv = x0 + (e.clientX - r.left - m.l) / (W - m.l - m.r) * (x1 - x0);
+      const s0 = o.series[0]; let i = 0, best = Infinity;
+      s0.x.forEach((v, k) => { const dd = Math.abs(v - xv); if (dd < best) { best = dd; i = k; } });
+      const cross = svg.querySelector('.cross'); cross.setAttribute('x1', X(s0.x[i])); cross.setAttribute('x2', X(s0.x[i])); cross.setAttribute('opacity', 1);
+      tip.style.display = 'block';
+      tip.innerHTML = `<b>${esc(o.xfmt ? o.xfmt(s0.x[i], true) : s0.x[i])}</b>` + o.series.filter(s => !s.noTip).map(s => {
+        const k = s.x.indexOf(s0.x[i]); const v = k < 0 ? null : s.y[k];
+        return v == null ? '' : `<br><span style="color:${s.color}">■</span> ${esc(s.label)}: ${esc(o.tfmt ? o.tfmt(v) : v)}`; }).join('');
+      const tx = Math.min(X(s0.x[i]) + 12, W - tip.offsetWidth - 4); tip.style.left = Math.max(0, tx) + 'px'; tip.style.top = (m.t + 4) + 'px';
+    };
+    svg.onpointerleave = () => { tip.style.display = 'none'; const c = svg.querySelector('.cross'); if (c) c.setAttribute('opacity', 0); };
+  };
+  watch(svg, draw);
+}
+function key(id, items) { $(id).innerHTML = items.map(([c, t, dash]) => `<span><i style="background:${c};${dash ? 'height:0;border-top:2px dashed ' + c : ''}"></i>${esc(t)}</span>`).join(''); }
+
+// ---------- hero: the real price
+const g = D.gme, dayMs = 864e5, t0 = Date.UTC(2020, 11, 7);
+const gx = g.date.map(s => { const [y, mo, d] = s.split('-').map(Number); return (Date.UTC(y, mo - 1, d) - t0) / dayMs; });
+const fmtDay = (v, long) => { const d = new Date(t0 + v * dayMs); return d.toLocaleDateString('en-GB', long ? {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'} : {day: 'numeric', month: 'short', timeZone: 'UTC'}); };
+const peakI = g.close.indexOf(Math.max(...g.close));
+const startI = g.date.indexOf('2020-12-07');
+$('fStart').textContent = money(g.close[startI]);
+$('fPeak').textContent = '$' + g.close[peakI].toFixed(2);
+$('fMult').textContent = Math.round(g.close[peakI] / g.close[startI]) + '×';
+const noteAt = (date, text, dy, wide) => { const i = g.date.indexOf(date); return {x: gx[i], y: g.close[i], text, dy, wide}; };
+lineChart($('heroFig'), {series: [{x: gx, y: g.close, color: 'currentColor', width: 3, label: 'Close', fill: true}],
+  ymin: 0, xfmt: fmtDay, tfmt: money, yfmt: v => '$' + v, noteColor: 'var(--heroInk)',
+  notes: [noteAt('2021-01-13', 'First jump: $31', -40, true), noteAt('2021-01-22', '$65', -30), noteAt('2021-01-27', 'Peak close $' + g.close[peakI].toFixed(2), 2, false), noteAt('2021-01-28', 'Brokers restrict buying', 60, true)]});
+$('heroFig').querySelector('svg').style.color = 'var(--heroInk)';
+
+// ---------- margin account
+{
+  let cap = 1; const shares = 1000, p0 = D.initial_price, maint = 0.3;
+  const priceAt = v => Math.exp(Math.log(10) + v / 1000 * (Math.log(150) - Math.log(10)));
+  const render = () => {
+    const p = priceAt(+$('px').value), cash = shares * p0 * (1 + cap), cost = shares * p, eq = cash - cost, req = maint * cost;
+    const trigger = cash / (shares * (1 + maint)), top = Math.max(cash, cost) * 1.02;
+    $('pxOut').textContent = money(p);
+    $('mCost').style.width = (cost / top * 100) + '%'; $('vCost').textContent = money(cost);
+    $('mEq').style.width = Math.max(0, eq) / top * 100 + '%'; $('vEq').textContent = (eq < 0 ? '−' : '') + money(Math.abs(eq));
+    $('mReq').style.width = (req / top * 100) + '%'; $('vReq').textContent = money(req);
+    $('acctStatus').textContent = eq >= req
+      ? `Safe. At this capital the margin call comes at ${money(trigger)}.`
+      : `Margin call: the broker buys back all ${shares.toLocaleString('en-US')} shares, about ${money(cost)} of buying, at the next day's trading.`;
+    $('acctStatus').style.color = eq >= req ? 'var(--ink)' : 'var(--retail)';
+  };
+  $('px').addEventListener('input', render);
+  document.querySelectorAll('[data-cap]').forEach(b => b.addEventListener('click', () => {
+    cap = +b.dataset.cap; document.querySelectorAll('[data-cap]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); }));
+  render();
+}
+
+// ---------- network
+{
+  const N = D.network, svg = $('netFig').querySelector('svg'), slider = $('day');
+  slider.max = N.days.length - 1;
+  const xs = N.x, ys = N.y, xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  const infl = new Set(N.influencers);
+  let frame = 0, timer = null, nodes = [];
+  const color = c => `color-mix(in srgb, var(--retail) ${Math.round(Math.max(0, Math.min(1, (c / 100 - 0.2) / 0.7)) * 100)}%, var(--panel))`;
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const s = Math.min(W, H) - 24, ox = (W - s) / 2, oy = (H - s) / 2;
+    const P = i => [ox + (xs[i] - xmin) / (xmax - xmin) * s, oy + (ys[i] - ymin) / (ymax - ymin) * s];
+    let h = '<g stroke="var(--rule)" stroke-width=".7">';
+    N.edges.forEach(([a, b]) => { const [x1, y1] = P(a), [x2, y2] = P(b); h += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`; });
+    h += '</g><g>';
+    xs.forEach((_, i) => { const [x, y] = P(i); h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${infl.has(i) ? 7 : 4}" stroke="${infl.has(i) ? 'var(--ink)' : 'var(--bg)'}" stroke-width="${infl.has(i) ? 2.5 : 1}"/>`; });
+    svg.innerHTML = h + '</g>';
+    nodes = [...svg.querySelectorAll('circle')];
+    paint();
+  };
+  const paint = () => { const c = N.commitment[frame]; nodes.forEach((n, i) => n.setAttribute('fill', color(c[i]))); $('dayOut').textContent = N.days[frame]; slider.value = frame; };
+  slider.addEventListener('input', () => { frame = +slider.value; paint(); });
+  $('play').addEventListener('click', () => {
+    const btn = $('play');
+    if (timer) { clearInterval(timer); timer = null; btn.textContent = 'Play'; btn.setAttribute('aria-pressed', 'false'); return; }
+    if (frame >= N.days.length - 1) frame = 0;
+    btn.textContent = 'Pause'; btn.setAttribute('aria-pressed', 'true');
+    timer = setInterval(() => { frame++; paint(); if (frame >= N.days.length - 1) { clearInterval(timer); timer = null; btn.textContent = 'Play'; btn.setAttribute('aria-pressed', 'false'); } }, 450);
+  });
+  frame = Math.floor((N.days.length - 1) / 2);
+  watch(svg, draw);
+}
+
+// ---------- feedback loop diagram
+{
+  const svg = $('loopFig').querySelector('svg');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const narrow = W < 560, fs = narrow ? 13 : 15, cw = narrow ? 7.4 : 8.4;
+    const cx = W / 2, cy = H / 2 + 14, ry = Math.min(W * .34, H * .36), r = narrow ? W / 2 - 64 : ry;
+    const st = [['Price rises', -90, 'var(--ink)'], ["Funds' losses grow", 0, 'var(--ink)'], ['Margin calls', 90, 'var(--fund)'], ['Funds buy back', 180, 'var(--fund)']];
+    const pos = a => [cx + r * Math.cos(a * Math.PI / 180), cy + ry * Math.sin(a * Math.PI / 180)];
+    const pill = (x, y, t, c, filled) => { const w = t.length * cw + 24, X = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
+      return `<rect x="${X - w / 2}" y="${y - 18}" width="${w}" height="36" rx="18" fill="${filled ? c : 'var(--bg)'}" stroke="${c}" stroke-width="2"/><text x="${X}" y="${y + 5}" text-anchor="middle" style="fill:${filled ? 'var(--bg)' : c};stroke:none;font-size:${fs}px;font-weight:700">${esc(t)}</text>`; };
+    let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>`;
+    st.forEach((s, i) => { const a0 = s[1] + 24, a1 = st[(i + 1) % 4][1] - 24 + (i === 3 ? 360 : 0); const [x0, y0] = pos(a0), [x1, y1] = pos(a1);
+      h += `<path d="M${x0} ${y0}A${r} ${ry} 0 0 1 ${x1} ${y1}" fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#ah)"/>`; });
+    h += `<path id="loopPath" d="M${cx} ${cy - ry}A${r} ${ry} 0 1 1 ${cx - .01} ${cy - ry}" fill="none" stroke="none"/>`;
+    if (!still) h += `<circle r="7" fill="var(--retail)"><animateMotion dur="6s" repeatCount="indefinite"><mpath href="#loopPath"/></animateMotion></circle>`;
+    st.forEach(s => { const [x, y] = pos(s[1]); h += pill(x, y, s[0], s[2], s[2] === 'var(--fund)'); });
+    const [tx, ty] = pos(-90), ex = Math.max(60, cx - ry * 1.15), ey = 22;
+    h += `<path d="M${ex + 30} ${ey + 18}Q${ex + 40} ${ty - 10} ${tx - 64} ${ty - 6}" fill="none" stroke="var(--retail)" stroke-width="2.5" marker-end="url(#ah)"/>`;
+    h += pill(ex, ey, 'Crowd buys', 'var(--retail)', true);
+    if (!narrow) h += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" class="lab" style="font-size:16px">short squeeze</text>`;
+    svg.innerHTML = h;
+  };
+  watch(svg, draw);
+}
+
+// ---------- probability rows
+function probRows(el, rows) {
+  el.innerHTML = rows.map(r => `<div class="row"><span>${esc(r.label)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><div class="track">${r.bars.map(b =>
+    `<i style="width:${b.p * 100}%;background:${b.color};${b.thin ? 'top:60%;' : ''}${b.thick ? 'bottom:40%;' : ''}"></i><s style="left:${b.ci[0] * 100}%;width:${(b.ci[1] - b.ci[0]) * 100}%;top:${b.thin ? '80%' : b.thick ? '30%' : '50%'}"></s>`).join('')}</div><b>${esc(r.value)}</b></div>`).join('');
+}
+const LABEL = {reference: 'Reference', no_options: 'No option buying', zero_shorts: 'No short positions', no_halt: 'No trading halt'};
+const ORDER = ['reference', 'no_options', 'zero_shorts', 'no_halt'];
+const byName = list => Object.fromEntries(list.map(r => [r.name, r]));
+const oldA = byName(D.ablations.legacy), newA = byName(D.ablations.ledger);
+probRows($('oldRows'), ORDER.map(k => ({label: LABEL[k], sub: 'median peak ' + money(oldA[k].median_peak), value: pct(oldA[k].p), bars: [{p: oldA[k].p, ci: oldA[k].ci, color: 'var(--short)'}]})));
+{
+  const a = D.legacy_runs.r0, b = D.legacy_runs.r3, days = a.price.map((_, i) => i);
+  key('k0', [['var(--retail)', 'Run 1: squeeze'], ['var(--short)', 'Run 2: the funds win']]);
+  lineChart($('oldFig'), {log: true, ymin: 0.01, series: [{x: days, y: a.price, color: 'var(--retail)', label: 'Run 1'}, {x: days, y: b.price, color: 'var(--short)', label: 'Run 2'}],
+    xfmt: (v, long) => long ? 'Day ' + v : v, tfmt: money, yfmt: v => '$' + v, vlines: a.halted.map((h, i) => h ? i : null).filter(v => v != null)});
+}
+$('oldR0').textContent = money(Math.max(...D.legacy_runs.r0.price));
+$('oldZero').textContent = pct(oldA.zero_shorts.p); $('oldRef').textContent = pct(oldA.reference.p);
+key('k5', [['var(--retail)', 'Ledger market'], ['var(--short)', '2023 model']]);
+probRows($('cmpRows'), ORDER.map(k => ({label: LABEL[k], sub: `ledger ${pct(newA[k].p)} · 2023 ${pct(oldA[k].p)}`, value: money(newA[k].median_peak),
+  bars: [{p: newA[k].p, ci: newA[k].ci, color: 'var(--retail)', thick: true}, {p: oldA[k].p, ci: oldA[k].ci, color: 'var(--short)', thin: true}]})));
+$('newZeroPeak').textContent = money(newA.zero_shorts.median_peak); $('newRef').textContent = pct(newA.reference.p);
+$('newNoOptPeak').textContent = money(newA.no_options.median_peak); $('newCover').textContent = pct(newA.reference.median_cover_share);
+
+// ---------- one ledger run
+{
+  const R = D.ledger_run, S = R.summary, days = R.price.map((_, i) => i);
+  $('runMult').textContent = 'from ' + money(D.initial_price) + ' to ' + money(S.max_price);
+  $('runRetail').textContent = pct(S.retail_holdings_max);
+  $('runCalled').textContent = S.funds_margin_called.toLocaleString('en-US');
+  $('runCover').textContent = pct(S.cover_share_of_rally);
+  const halts = R.halted.map((h, i) => h ? i : null).filter(v => v != null);
+  const real = gx.map((x, i) => [x, g.close[i]]).filter(([x]) => x >= 0 && x < days.length);
+  key('k1', [['var(--retail)', 'Model (ledger market)'], ['var(--real)', 'GameStop', true]]);
+  const dfmt = (v, long) => long ? 'Day ' + v + ' (' + fmtDay(v) + ')' : v;
+  lineChart($('priceFig'), {log: true, ymin: 5, series: [{x: days, y: R.price, color: 'var(--retail)', label: 'Model', width: 2.5}, {x: real.map(r => r[0]), y: real.map(r => r[1]), color: 'var(--real)', dash: '5 4', label: 'GameStop', width: 1.6}],
+    xfmt: dfmt, tfmt: money, yfmt: v => '$' + v, vlines: halts});
+  key('k2', [['var(--retail)', 'Retail buying'], ['var(--short)', 'Short selling'], ['var(--fund)', 'Buying back'], ['var(--ink)', 'Total', true]]);
+  const total = days.map(i => R.impact_retail[i] + R.impact_short_selling[i] + R.impact_buying_back[i]);
+  lineChart($('srcFig'), {zero: true, series: [{x: days, y: total, color: 'var(--ink)', dash: '5 4', label: 'Total', width: 1.6}, {x: days, y: R.impact_retail, color: 'var(--retail)', label: 'Retail buying'}, {x: days, y: R.impact_short_selling, color: 'var(--short)', label: 'Short selling'}, {x: days, y: R.impact_buying_back, color: 'var(--fund)', label: 'Buying back'}],
+    xfmt: dfmt, tfmt: v => (v >= 0 ? '+' : '') + v.toFixed(2), yfmt: v => (v > 0 ? '+' : '') + v, vlines: halts});
+  key('k3', [['var(--fund)', "Hedge funds' short interest"], ['var(--retail)', 'Retail holdings']]);
+  lineChart($('posFig'), {ymin: 0, series: [{x: days, y: R.short_interest, color: 'var(--fund)', label: 'Short interest'}, {x: days, y: R.retail_holdings, color: 'var(--retail)', label: 'Retail holdings'}],
+    xfmt: dfmt, tfmt: pct, yfmt: v => Math.round(v * 100) + '%', vlines: halts});
+  const nRetail = 10000 - 15;
+  key('k4', [['var(--retail)', 'Average commitment'], ['var(--ink)', 'Share who went all in', true]]);
+  lineChart($('comFig'), {ymin: 0, ymax: 1, series: [{x: days, y: R.average_commitment, color: 'var(--retail)', label: 'Average commitment'}, {x: days, y: R.yolo_traders.map(v => v / nRetail), color: 'var(--ink)', dash: '5 4', label: 'All in'}],
+    xfmt: dfmt, tfmt: v => v.toFixed(2), yfmt: v => v, vlines: halts});
+}
+
+// ---------- scenario table
+{
+  const L = {no_influencers: 'No influencers', one_hub: '1 hub influencer', five_hubs: '5 hubs', reference: '15 hubs (reference)', no_margin_calls: '15 hubs, no margin calls', no_yolo: '15 hubs, nobody goes all in', no_halt: '15 hubs, no trading halt', buy_restriction: '15 hubs, buying blocked 3 days after a halt', permanent_impact: '15 hubs, price impact never fades', zero_shorts: '15 hubs, no short positions'};
+  const order = Object.keys(L), S = byName(D.ledger_scenarios);
+  $('scRef').textContent = pct(S.reference.p);
+  $('scenTbl').querySelector('tbody').innerHTML = order.filter(k => S[k]).map(k => { const r = S[k];
+    return `<tr><td>${esc(L[k])}</td><td><span style="display:inline-block;vertical-align:middle;width:56px;height:10px;background:var(--panel);border:1px solid var(--rule);margin-right:6px"><span style="display:block;height:100%;width:${r.p * 100}%;background:var(--retail)"></span></span>${pct(r.p)}</td><td>${money(r.median_peak)}</td><td>${r.median_cover_share != null ? pct(r.median_cover_share) : ''}</td><td>${r.median_margin_called != null ? r.median_margin_called.toLocaleString('en-US') : ''}</td></tr>`; }).join('');
+}
+
+// ---------- decay table
+{
+  const T = D.decay_table, decays = [...new Set(T.map(r => r.decay))], ns = [...new Set(T.map(r => r.n_influencers))];
+  const cell = (n, d) => T.find(r => r.n_influencers === n && r.decay === d);
+  $('decayTbl').innerHTML = `<thead><tr><th>Hub influencers</th>${decays.map(d => `<th>${d === 1 ? 'No fade' : 'Fade ×' + d}</th>`).join('')}</tr></thead><tbody>` +
+    ns.map(n => `<tr><td>${n}</td>${decays.map(d => { const c = cell(n, d); return `<td>${c.all_in ? '<b>' : ''}${c.max_average_commitment.toFixed(2)}${c.all_in ? '</b>' : ''}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+
+// ---------- phase diagrams
+function heat(box, P) {
+  const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const m = {l: 48, r: 6, t: 6, b: 40}, nx = P.influencers.length, ny = P.commitment.length;
+    const cw = (W - m.l - m.r) / nx, ch = (H - m.t - m.b) / ny;
+    let h = '';
+    P.commitment.forEach((c, j) => { const row = ny - 1 - j; P.influencers.forEach((n, i) => { const v = P.value[j][i];
+      h += `<rect data-i="${i}" data-j="${j}" x="${m.l + i * cw + .5}" y="${m.t + row * ch + .5}" width="${cw - 1}" height="${ch - 1}" fill="color-mix(in srgb, var(--retail) ${Math.round(v * 100)}%, var(--panel))"/>`;
+      if (cw > 30 && ch > 18) h += `<text x="${m.l + i * cw + cw / 2}" y="${m.t + row * ch + ch / 2 + 4}" text-anchor="middle" style="fill:${v > .55 ? '#fff' : 'var(--ink)'};stroke:none;font-size:11px">${Math.round(v * 100)}</text>`; }); });
+    P.influencers.forEach((n, i) => { if (W < 520 && i % 2) return; h += `<text x="${m.l + i * cw + cw / 2}" y="${H - m.b + 16}" text-anchor="middle">${n}</text>`; });
+    h += `<text x="${m.l + (W - m.l - m.r) / 2}" y="${H - 4}" text-anchor="middle">hub influencers</text>`;
+    P.commitment.forEach((c, j) => { if (ny > 6 && j % 2) return; h += `<text x="${m.l - 6}" y="${m.t + (ny - 1 - j) * ch + ch / 2 + 4}" text-anchor="end">${c.toFixed(2)}</text>`; });
+    svg.innerHTML = h;
+    svg.onpointermove = e => { const t = e.target; if (t.tagName !== 'rect') { tip.style.display = 'none'; return; }
+      const i = +t.dataset.i, j = +t.dataset.j; tip.style.display = 'block';
+      tip.innerHTML = `${P.influencers[i]} influencers, starting commitment ${P.commitment[j].toFixed(2)}<br><b>${pct(P.value[j][i])}</b> of ${P.seeds} runs squeeze`;
+      const r = svg.getBoundingClientRect(); tip.style.left = Math.min(e.clientX - r.left + 10, W - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(0, e.clientY - r.top - 50) + 'px'; };
+    svg.onpointerleave = () => { tip.style.display = 'none'; };
+  };
+  watch(svg, draw);
+}
+heat($('heatOld'), D.phase.legacy); heat($('heatNew'), D.phase.ledger);
+$('heatNote').textContent = `Rows: midpoint of the range traders' starting commitment is drawn from. Numbers: % of runs with a squeeze (price at least ${D.squeeze_multiple}× its start), from ${D.phase.legacy.seeds} runs per cell for the 2023 model and ${D.phase.ledger.seeds} for the ledger market.`;
+}
+</script>
+</body>
+</html>

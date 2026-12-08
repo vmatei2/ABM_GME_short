@@ -1,0 +1,3 @@
+# Ledger market with no influencers: hedge funds should win.
+market_model = "ledger"
+n_influencers = 0

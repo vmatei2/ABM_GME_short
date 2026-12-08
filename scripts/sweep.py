@@ -96,12 +96,12 @@ def save_figures(runs: pd.DataFrame, overviews: dict, out: Path, args) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from helpers.paper_figures import phase_diagram, phase_transition, scenario_overview
+    from helpers.paper_figures import ledger_overview, phase_diagram, phase_transition, scenario_overview
 
     figures = out / "figures"
     figures.mkdir(exist_ok=True)
     for name, ts in overviews.items():
-        fig = scenario_overview(ts, title=name)
+        fig = (ledger_overview if "short_interest" in ts else scenario_overview)(ts, title=name)
         fig.savefig(figures / f"overview_{name}.png", dpi=120)
         plt.close(fig)
 

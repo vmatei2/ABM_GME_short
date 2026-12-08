@@ -1,0 +1,3 @@
+# No volume-triggered trading halt.
+market_model = "ledger"
+halt_trading = false

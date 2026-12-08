@@ -1,0 +1,6 @@
+# Ledger market: reference where hedge funds hold no short position and cannot borrow shares.
+market_model = "ledger"
+n_influencers = 16
+initial_commitment = [0.4, 0.5]
+short_interest = 0.0
+borrow_limit = 0.0

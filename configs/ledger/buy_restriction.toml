@@ -1,0 +1,3 @@
+# After each halt retail may only sell for 3 days, like the broker restrictions of 28 January 2021.
+market_model = "ledger"
+buy_restriction_days = 3

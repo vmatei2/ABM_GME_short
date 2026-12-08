@@ -1,0 +1,3 @@
+# Ledger market with five hub influencers.
+market_model = "ledger"
+n_influencers = 5

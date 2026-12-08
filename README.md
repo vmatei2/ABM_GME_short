@@ -74,6 +74,14 @@ uv run python scripts/sweep.py --config configs/master.toml --seeds 20 \
 Cells share seeds (replicate *r* of every cell uses the same random stream), so differences between cells come from
 the parameters rather than from noise.
 
+### The ledger market
+
+`market_model = "ledger"` replaces the 2023 price rule with a market where agents hold shares and cash, hedge funds
+have margin accounts and buy shares back to close, and the price moves with net order flow. In it, removing the short
+positions removes the squeeze, and funds buying back provide most of the rally. Details and results:
+[docs/ledger_market.md](docs/ledger_market.md); configs: `configs/ledger/` and `configs/ablations/`.
+`scripts/export_story_data.py` builds an illustrated explainer of the results.
+
 ### Reproducibility
 
 - Every random draw goes through one `numpy.random.Generator` per run, created from the seed and shared by agents,
@@ -99,9 +107,11 @@ In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), 
 - `helpers/paper_figures.py` – scenario overview, phase-transition and phase-diagram figures
 - `docs/model_changes_2023.md` – thesis → 2023 model changes and results
 - `docs/research_review.md` – independent review (Dec 2026); `docs/roadmap.md` – what is being done about it
+- `docs/ledger_market.md` – the ledger market and its results; `docs/story/template.html` – the explainer page
 - `classes/RegularRedditTrader.py`, `classes/InfluentialRedditTrader.py`, `classes/RedditTrader.py` – retail agents
 - `classes/InstitutionalInvestor.py` – hedge funds (prospect-theory decision rule)
 - `classes/MarketEnvironment.py` – price formation and participation
+- `classes/LedgerMarket.py` – positions, cash, margin calls and flow-driven prices (`market_model = "ledger"`)
 - `classes/SensitivityAnalysis.py`, `classes/ParameterEstimation.py` – analysis of experiment output
 - `helpers/` – data loading, network, calculation, plotting and stylised-facts helpers
 - `tests/` – unit tests and an end-to-end smoke test

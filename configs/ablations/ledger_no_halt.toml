@@ -1,0 +1,5 @@
+# Ledger market: reference without the volume-triggered trading halt.
+market_model = "ledger"
+n_influencers = 16
+initial_commitment = [0.4, 0.5]
+halt_trading = false

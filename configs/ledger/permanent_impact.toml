@@ -1,0 +1,3 @@
+# Price impact never decays (no propagator): the price is the running total of net buying.
+market_model = "ledger"
+impact_permanent = 1.0

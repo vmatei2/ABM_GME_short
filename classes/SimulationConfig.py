@@ -10,6 +10,7 @@ import numpy as np
 OPINION_RULES = ("deffuant", "dissertation")
 CONFIDENCE_RULES = ("one_sided", "symmetric")
 INFLUENCER_PLACEMENTS = ("central", "median", "peripheral")
+MARKET_MODELS = ("legacy", "ledger")
 
 
 @dataclass(frozen=True)
@@ -73,15 +74,36 @@ class SimulationConfig:
     hf_short_multiplier: float = 0.2  # each "keep shorting" decision adds this share of |demand| to the short
     hf_close_min_price: float = 10.0  # funds only close above this price (stops exits near fundamental value)
 
+    # market model. "legacy": the 2023 model, where demand scores are re-counted as orders every day and funds
+    # that close simply stop pushing the price down. "ledger" (Dec 2026): every agent holds shares and cash, the
+    # price moves only on executed net order flow, and a fund that closes a short buys the shares back; funds
+    # that breach their maintenance margin are forced to buy back. docs/ledger_market.md describes it.
+    market_model: str = "legacy"
+    float_shares: float = 1_000_000.0  # tradable shares (the unit of every quantity below)
+    market_depth: float = 0.5  # net buying of market_depth * float_shares raises log price by 1 on the day
+    impact_permanent: float = 0.3  # share of a day's price impact that never decays ...
+    impact_half_life: float = 5.0  # ... the rest halves every this many days (propagator model, Bouchaud et al.)
+    retail_adjustment: float = 0.25  # share of the gap to their target position retail traders close per trading day
+    retail_capacity: float = 1.0  # retail cash at the start, in float shares at the initial price
+    yolo_fraction: float = 1.0  # share of wealth a YOLO trader puts into the stock (all in)
+    short_interest: float = 1.0  # hedge funds' initial short position, share of the float (GME: ~1.0-1.4)
+    borrow_limit: float = 1.2  # total short position cannot exceed this share of the float (lendable shares)
+    hf_equity_ratio: tuple[float, float] = (1.0, 8.0)  # each fund's equity / value of its short at the start,
+    # log-uniform between the two values (most funds are thinly capitalised, a few have deep pockets)
+    initial_margin: float = 0.5  # equity / short value needed after adding to a short (Reg T: 150% -> 0.5)
+    maintenance_margin: float = 0.3  # below this, a margin call forces the fund to buy back its whole short
+    margin_calls: bool = True
+    buy_restriction_days: int = 0  # after a halt, retail may only sell for this many days (broker restrictions)
+
     # randomness
     seed: int | None = None  # None means unseeded (not reproducible)
 
     def __post_init__(self):
         # TOML has no tuples; accept two-element lists
-        for name in ("initial_commitment", "halt_commitment_reset"):
+        for name in ("initial_commitment", "halt_commitment_reset", "hf_equity_ratio"):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         for name, allowed in (("opinion_rule", OPINION_RULES), ("confidence_rule", CONFIDENCE_RULES),
-                              ("influencer_placement", INFLUENCER_PLACEMENTS)):
+                              ("influencer_placement", INFLUENCER_PLACEMENTS), ("market_model", MARKET_MODELS)):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {allowed}, got {getattr(self, name)!r}")
 
