@@ -23,6 +23,7 @@ from classes.InfluentialRedditTrader import InfluentialRedditUser
 from classes.RegularRedditTrader import RegularRedditTrader
 from classes.InstitutionalInvestor import InstitutionalInvestor
 from classes.MarketEnvironment import MarketEnvironment
+from classes.LedgerMarket import LedgerMarket
 from helpers.plotting_helpers import plot_all_commitments, plot_commitment_into_groups, \
     simple_line_plot, visualise_network, get_price_history, scale_and_plot, plot_institutional_investors_decisions, \
     plot_demand_dictionary, barplot_options_bought, select_closing_prices, plot_hedge_funds_involvment, stacked_plots, \
@@ -30,6 +31,8 @@ from helpers.plotting_helpers import plot_all_commitments, plot_commitment_into_
     extract_commitment_fixed_infl, create_3d_plot, plot_normalized_commitment_price_evolution
 
 logger = logging.getLogger(__name__)
+LEDGER_COLUMNS = ['retail_flow', 'short_sales', 'voluntary_covers', 'forced_covers', 'short_interest',
+                  'retail_holdings', 'market_maker_inventory', 'margin_calls']
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 def store_commitment_values_split_into_groups(commitment_this_round, trading_day, df_data):
@@ -69,6 +72,11 @@ class SimulationClass:
         # simulation
         self._agent_ids = list(self.social_media_agents.keys())  # cached: rebuilt only when agents are added
         self.institutional_investors = self.create_institutional_investors()
+        self.ledger = None
+        if self.params.market_model == "ledger":
+            self.ledger = LedgerMarket(self.params, self.social_media_agents, self.institutional_investors,
+                                       self.market_environment.initial_price, self.rng)
+        self.ledger_records = []
         self.trading_halted = False
         self.history = {}  # filled by run_simulation
 
@@ -186,6 +194,12 @@ class SimulationClass:
         participating_agents = self.market_environment.select_participating_agents(average_network_commitment,
                                                                                    self.social_media_agents)
         volume = len(participating_agents)
+        if self.ledger is not None:
+            record = self.ledger.trade_day(self, participating_agents, average_network_commitment, white_noise)
+            self.ledger_records.append(record)
+            self.last_prospect_margin = record['prospect_margin']
+            self.last_share_wanting_out = record['share_wanting_out']
+            return volume, record['demand_retail'], record['demand_institutional'], record['new_yolo']
         institutional_inv_decision_dict[trading_day] = []
         options_bought = 0
         for id, agent in participating_agents.items():
@@ -281,6 +295,8 @@ class SimulationClass:
                 halted = bool(volume >= (self.volume_threshold * self.N_agents) and halt_trading)
                 halted_days.append(halted)
                 if halted:
+                    if self.ledger is not None:
+                        self.ledger.restricted_days_left = self.params.buy_restriction_days
                     agent_ids_to_be_deleted = self.halt_trading(
                         commitment_threshold=self.params.halt_commitment_threshold,
                         commitment_lower_upper=list(self.params.halt_commitment_reset))
@@ -318,6 +334,13 @@ class SimulationClass:
                    'options_bought', 'yolo_traders', 'hf_involved', 'hf_closed', 'hf_prospect_margin',
                    'hf_share_wanting_out', 'halted']
         frame = pd.DataFrame({column: self.history[column] for column in columns})
+        if self.ledger is not None:
+            # flows and positions as shares of the float; flows are the day's executed orders
+            ledger = pd.DataFrame(self.ledger_records)[LEDGER_COLUMNS]
+            # log(price / initial price) split by source: retail buying, short selling, buying back (sums exactly)
+            parts = pd.DataFrame([self.ledger.decompose(day) for day in range(len(ledger))],
+                                 columns=['impact_retail', 'impact_short_selling', 'impact_buying_back'])
+            frame = pd.concat([frame, ledger, parts], axis=1)
         frame.index.name = 'day'
         return frame
 
@@ -346,6 +369,29 @@ class SimulationClass:
             'hf_all_closed': bool(funds_open == 0),
             'price_multiple': float(ts['price'].max() / self.market_environment.initial_price),
             'squeeze_triggered': bool(ts['price'].max() > squeeze_price),
+            **(self._ledger_summary(ts) if self.ledger is not None else {}),
+        }
+
+    def _ledger_summary(self, ts):
+        """Where the rally came from. The log price is a weighted sum of past flows (LedgerMarket), so
+        log(P_peak / P_0) splits exactly into retail buying, fund short selling and fund buying back."""
+        retail_push, shorting_push, cover_push = self.ledger.decompose(int(ts['price'].idxmax()))
+        upward = max(retail_push, 0.0) + cover_push
+        start_short = self.params.short_interest
+        return {
+            'log_rise_to_peak': float(np.log(ts['price'].max() / self.market_environment.initial_price)),
+            'retail_push': retail_push,
+            'cover_push': cover_push,
+            'shorting_push': shorting_push,
+            'cover_share_of_rally': cover_push / upward if upward > 0 else 0.0,
+            'short_interest_start': start_short,
+            'short_interest_max': float(max(start_short, ts['short_interest'].max())),
+            'short_interest_end': float(ts['short_interest'].iloc[-1]),
+            'forced_cover_total': float(ts['forced_covers'].sum()),
+            'voluntary_cover_total': float(ts['voluntary_covers'].sum()),
+            'funds_margin_called': int(sum(fund.forced_out for fund in self.institutional_investors.values())),
+            'funds_bankrupt': int(self.ledger.funds_bankrupt),
+            'retail_holdings_max': float(ts['retail_holdings'].max()),
         }
 
     def plot_results(self, gme_copy=None):

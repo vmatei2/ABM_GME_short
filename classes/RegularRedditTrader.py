@@ -136,6 +136,41 @@ class RegularRedditTrader(RedditTrader):
         if self.demand != 0:
             self.demand_history.append(self.demand)
 
+    def ledger_target(self, average_network_commitment, current_price, price_history, white_noise, trading_halted):
+        """Ledger market: the share of wealth this agent wants in the stock today.
+
+        Returns (fraction, buy_only, became_yolo). buy_only means the agent tops up to the fraction but never sells
+        ("diamond hands"). The rules mirror make_decision, but give a target position instead of a demand score, so
+        an unchanged position creates no new orders.
+        """
+        p = self.params
+        if trading_halted:
+            # after a halt nobody buys new options; committed agents hold, the rest follow their strategy
+            if self.commitment > p.buy_threshold:
+                return self.commitment, True, False
+            return self._strategy_fraction(current_price, price_history, white_noise), False, False
+        if self.bought_option:
+            return p.yolo_fraction, True, False
+        if self.commitment > p.option_commitment_threshold and average_network_commitment > p.option_network_threshold:
+            self.bought_option = True  # "YOLO trader": goes all in, regardless of the market
+            return p.yolo_fraction, True, True
+        if self.commitment > p.buy_threshold:
+            return self.commitment, True, False
+        return self._strategy_fraction(current_price, price_history, white_noise), False, False
+
+    def _strategy_fraction(self, current_price, price_history, white_noise):
+        """Chartists and fundamentalists hold `commitment` of their wealth when they expect a rise, nothing when
+        they expect a fall, and keep their position when indifferent (None)."""
+        if self.investor_type == RedditInvestorTypes.RATIONAL_SHORT_TERM:
+            expected = self.compute_price_expectation_chartist(current_price, price_history, white_noise)
+        else:
+            expected = self.compute_price_expectation_fundamentalist(current_price, price_history, white_noise)
+        if expected > current_price:
+            return self.commitment
+        if expected < current_price:
+            return 0.0
+        return None
+
     def compute_price_expectation_chartist(self, current_price, price_history, white_noise):
         """
         Insipred from - minimal agent based model for financial markets

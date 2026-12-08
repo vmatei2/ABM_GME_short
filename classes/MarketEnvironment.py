@@ -41,6 +41,14 @@ class MarketEnvironment:
         self.update_day()
         return demand_from_retail, demand_from_hf
 
+    def record_price(self, new_price):
+        """Ledger market: the price is computed from executed order flow elsewhere; keep the same bookkeeping as
+        update_market (history of the previous price, simulation history, calendar)."""
+        self.price_history.append(self.current_price)
+        self.current_price = new_price
+        self.update_simulation_history()
+        self.update_day()
+
     def update_day(self):
         self.date = self.date + datetime.timedelta(days=1)
 
