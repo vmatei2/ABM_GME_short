@@ -325,10 +325,13 @@ class SimulationClass:
         """Scalar outcomes of the last run, used by the phase-transition sweeps.
 
         squeeze_price is the threshold of the 2023 analysis (check_squeeze_triggered): max price above it counts as
-        a squeeze. hf_all_closed is the alternative definition: every hedge fund closed its short.
+        a squeeze. This is a price event only: it says nothing about short covering. hf_all_closed is the
+        alternative definition: every hedge fund closed its short by the end of the run.
         """
         ts = self.timeseries()
         halts = ts.index[ts['halted']]
+        # hf_involved is counted before each day's decisions, so its last value misses exits on the final day
+        funds_open = sum(1 for fund in self.institutional_investors.values() if fund.still_involed)
         first_halt = int(halts[0]) if len(halts) else None
         return {
             'max_price': float(ts['price'].max()),
@@ -339,7 +342,9 @@ class SimulationClass:
             'n_halts': int(len(halts)),
             'max_average_commitment': float(ts['average_commitment'].max()),
             'yolo_traders': int(ts['yolo_traders'].iloc[-1]),
-            'hf_all_closed': bool(ts['hf_involved'].iloc[-1] == 0),
+            'hf_open_at_end': int(funds_open),
+            'hf_all_closed': bool(funds_open == 0),
+            'price_multiple': float(ts['price'].max() / self.market_environment.initial_price),
             'squeeze_triggered': bool(ts['price'].max() > squeeze_price),
         }
 
