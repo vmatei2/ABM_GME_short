@@ -1,0 +1,4 @@
+# Hedge funds hold no short position and cannot borrow shares: what retail buying alone does.
+market_model = "ledger"
+short_interest = 0.0
+borrow_limit = 0.0

@@ -1,0 +1,2 @@
+# Ledger market (docs/ledger_market.md), otherwise the 2023 baseline: 15 hub influencers, commitment U[0.3, 0.6].
+market_model = "ledger"

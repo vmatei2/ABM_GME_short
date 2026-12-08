@@ -1,0 +1,3 @@
+# No margin calls: funds only close when their own (prospect-theory) rule says so.
+market_model = "ledger"
+margin_calls = false

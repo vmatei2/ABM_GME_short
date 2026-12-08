@@ -100,7 +100,8 @@ def test_sweep_writes_one_row_per_run_and_is_reproducible(tmp_path):
 def test_ablation_configs_load():
     from pathlib import Path
     paths = sorted((Path(__file__).resolve().parent.parent / "configs" / "ablations").glob("*.toml"))
-    assert {p.stem for p in paths} == {"reference", "no_options", "zero_shorts", "no_halt"}
+    stems = {"reference", "no_options", "zero_shorts", "no_halt"}
+    assert {p.stem for p in paths} == stems | {f"ledger_{stem}" for stem in stems}
     for path in paths:
         assert SimulationConfig.from_toml(path).n_influencers == 16
 

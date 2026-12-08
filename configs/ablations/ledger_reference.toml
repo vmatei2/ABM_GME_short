@@ -1,0 +1,4 @@
+# Ledger market version of reference.toml (same cell: 16 hubs, commitment U[0.4, 0.5]).
+market_model = "ledger"
+n_influencers = 16
+initial_commitment = [0.4, 0.5]

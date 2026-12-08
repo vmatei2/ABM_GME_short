@@ -1,0 +1,3 @@
+# No YOLO traders: nobody goes all in (own commitment threshold above any commitment).
+market_model = "ledger"
+option_commitment_threshold = 1.0
