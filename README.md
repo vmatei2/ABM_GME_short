@@ -98,6 +98,7 @@ In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), 
   `scripts/sweep.py` – parallel seeded sweeps
 - `helpers/paper_figures.py` – scenario overview, phase-transition and phase-diagram figures
 - `docs/model_changes_2023.md` – thesis → 2023 model changes and results
+- `docs/research_review.md` – independent review (Dec 2026); `docs/roadmap.md` – what is being done about it
 - `classes/RegularRedditTrader.py`, `classes/InfluentialRedditTrader.py`, `classes/RedditTrader.py` – retail agents
 - `classes/InstitutionalInvestor.py` – hedge funds (prospect-theory decision rule)
 - `classes/MarketEnvironment.py` – price formation and participation
