@@ -1,4 +1,5 @@
 import unittest
+import pytest
 
 import pandas as pd
 
@@ -54,3 +55,9 @@ class TestHelpers(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_rmse_is_root_mean_squared_error():
+    from classes.SensitivityAnalysis import calculate_mae, calculate_rmse
+    assert calculate_rmse([0, 0], [3, 4]) == pytest.approx((12.5) ** 0.5)
+    assert calculate_mae([0, 0], [3, 4]) == pytest.approx(3.5)
