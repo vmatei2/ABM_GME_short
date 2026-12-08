@@ -6,8 +6,9 @@ one or more pull requests; each teaches a quant skill and ends with a result tha
 | Step | What | Status |
 |---|---|---|
 | 0 | Quick wins: keep the review, ablations as configs, small bug fixes | done |
-| 1 | Make it a real short squeeze: positions, cash, margin calls, flow-driven prices | next |
-| 2 | Gamma squeeze: real calls, Black–Scholes Greeks, a delta-hedging dealer | planned |
+| 1 | Make it a real short squeeze: positions, cash, margin calls, flow-driven prices | done ([ledger_market.md](ledger_market.md)) |
+| 2 | Gamma squeeze: real calls, Black–Scholes Greeks, a delta-hedging dealer | next |
+| 2b | A better crowd: attention shocks timed to news, heterogeneous all-in thresholds, decay and attention rates fitted to WallStreetBets activity | planned |
 | 3 | Ground it in data: short interest, options open interest, WallStreetBets activity; simulated moments, then simulation-based inference; out-of-sample events | planned |
 | 4 | Robustness for publication: no-network and random-placement baselines, several graphs, global sensitivity analysis | planned |
 | 5 | Extras: vectorised simulation, interactive explorer | planned |
@@ -47,3 +48,15 @@ the market so that closing a short is a purchase.
   [model_changes_2023.md](model_changes_2023.md) change.
 - `summary()` adds `price_multiple` (max price over the initial price) and states that `squeeze_triggered` is a
   price event only.
+
+## Step 1: is it a short squeeze now?
+
+Yes. In the ledger market ([ledger_market.md](ledger_market.md)) the same ablations give: reference P(squeeze) 1.00,
+no option buying 0.00, no short positions 0.00 (peak about 26), no trading halt 1.00, where a squeeze is a peak of
+five times the initial price. Removing the shorts now removes the squeeze, and funds buying back provide 84% of the
+upward push at the peak.
+
+It also exposed the next weak point. The ledger market's boundary is sharp and set by the opinion dynamics: how many
+influencers are needed depends mainly on `commitment_decay`, a 2023 value never measured, and once the crowd passes
+the all-in threshold nearly every trader goes all in. Step 2b makes the crowd more realistic before the model is
+fitted to data in step 3.
