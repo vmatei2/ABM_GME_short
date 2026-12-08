@@ -70,15 +70,16 @@ def pct_change(nparray):
 
 
 def observe_fat_tails_returns_distribution(price_history, real_gme_price=False):
-    # arithmetic returns
     log_returns_stack = np.diff(np.log(price_history))
     plt.figure(figsize=(8, 9))
     sns.histplot(log_returns_stack, kde=True, stat="density")
     returns_mean = np.mean(log_returns_stack)
     returns_std_dev = np.std(log_returns_stack)
-    gaussian_dist = np.random.normal(returns_mean, returns_std_dev, 50)
-    sns.histplot(gaussian_dist, kde=True, stat="density")
-    plt.legend(["Returns Distribution", "Gaussian Distribution"], fontsize=18)
+    # normal density with the same mean and variance (previously 50 unseeded random draws)
+    grid = np.linspace(log_returns_stack.min(), log_returns_stack.max(), 200)
+    density = np.exp(-0.5 * ((grid - returns_mean) / returns_std_dev) ** 2) / (returns_std_dev * np.sqrt(2 * np.pi))
+    plt.plot(grid, density, color="tab:orange")
+    plt.legend(["Gaussian density", "Log-return distribution"], fontsize=18)
     plt.title("Returns Distribution against Gaussian Distribution", fontsize=20)
     plt.yticks(fontsize=14)
     plt.xticks(fontsize=14)
@@ -112,12 +113,9 @@ def plot_simulation_against_real_values(simulation_values, real_values):
 
 
 def observe_volatility_clustering(price_history):
-    log_returns = np.diff(np.log(price_history))
-    price_history = np.array(price_history)
-    diff = price_history[1:] - price_history[:-1]
-    pct_changes = diff / price_history[1:] * 100
+    log_returns = np.diff(np.log(price_history)) * 100  # was price changes divided by the new price
     plt.figure(figsize=(10, 10))
-    plt.plot(pct_changes)
+    plt.plot(log_returns)
     plt.xlabel("Trading Day", fontsize=20)
     plt.ylabel("Log returns (%)", fontsize=20)
     plt.title("Log returns plot", fontsize=20)
@@ -127,16 +125,16 @@ def observe_volatility_clustering(price_history):
 
 
 def observe_autocorrelation_abs_returns(price_history, real_gme_price=False):
-    returns = np.diff(np.log(price_history))
-    returns = returns ** 2
+    # absolute log returns, as the name says (this used squared returns and called them "returns")
+    returns = np.abs(np.diff(np.log(price_history)))
     plt.figure(figsize=(7, 8))
-    plot_acf(returns, lags=68)
+    plot_acf(returns, lags=min(68, len(returns) // 2 - 1))
     plt.ylabel("Correlation value", fontsize=18)
     if real_gme_price:
-        title = "Autocorelation of returns GME empirical price"
+        title = "Autocorrelation of absolute returns, GME"
         save_path = "returns_autocorrelation_GME_emp.jpg"
     else:
-        title = "Autocorrelation of returns simulated price"
+        title = "Autocorrelation of absolute returns, simulated"
         save_path = "returns_autocorrelationp.jpg"
     plt.title(title, fontsize=20)
     plt.xlabel("Lag", fontsize=18)
