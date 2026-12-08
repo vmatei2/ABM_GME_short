@@ -135,3 +135,63 @@ def phase_diagram(runs: pd.DataFrame, x: str, y: str, outcome: str = "squeeze_tr
     ax.set_title(f"{outcome}, n={int(counts.min())}-{int(counts.max())} runs per cell")
     fig.tight_layout()
     return fig
+
+
+def ledger_overview(ts: pd.DataFrame, title: str = "") -> plt.Figure:
+    """Four panels for one ledger-market run (dotted lines = trading halts).
+
+    (a) price (log scale) and average commitment, (b) positions as shares of the float: hedge funds' short interest
+    and retail holdings, (c) the day's executed flows, (d) where the price is: log(price / initial price) split into
+    retail buying, short selling and buying back (the three lines add up to the price line).
+    """
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8.5), sharex=True)
+    day = ts.index
+
+    ax = axes[0, 0]
+    ax.plot(day, ts["price"], color="tab:red")
+    ax.set_yscale("log")
+    ax.set_ylabel("price (log scale)")
+    twin = ax.twinx()
+    twin.plot(day, ts["average_commitment"], color="tab:blue")
+    twin.set_ylabel("average commitment", color="tab:blue")
+    ax.set_title("(a) price and average commitment")
+    _mark_halts(ax, ts)
+
+    ax = axes[0, 1]
+    ax.plot(day, ts["short_interest"], color="black", label="hedge funds' short interest")
+    ax.plot(day, ts["retail_holdings"], color="tab:purple", label="retail holdings")
+    ax.set_ylabel("share of the float")
+    ax.legend(loc="upper right")
+    ax.set_title("(b) positions")
+    _mark_halts(ax, ts)
+
+    ax = axes[1, 0]
+    ax.bar(day, ts["retail_flow"], color="tab:purple", label="retail net buying", width=1.0)
+    ax.bar(day, -ts["short_sales"], color="0.5", label="short selling", width=1.0)
+    ax.bar(day, ts["voluntary_covers"], bottom=ts["retail_flow"].clip(lower=0), color="tab:green",
+           label="buying back (voluntary)", width=1.0)
+    ax.bar(day, ts["forced_covers"], bottom=ts["retail_flow"].clip(lower=0) + ts["voluntary_covers"],
+           color="tab:orange", label="buying back (margin calls)", width=1.0)
+    ax.set_ylabel("shares traded, share of the float")
+    ax.legend(loc="upper right", fontsize=8)
+    ax.set_title("(c) the day's orders")
+    ax.set_xlabel("simulation day")
+    _mark_halts(ax, ts)
+
+    ax = axes[1, 1]
+    ax.plot(day, ts["impact_retail"], color="tab:purple", label="retail buying")
+    ax.plot(day, ts["impact_short_selling"], color="0.5", label="short selling")
+    ax.plot(day, ts["impact_buying_back"], color="tab:orange", label="buying back")
+    total = ts["impact_retail"] + ts["impact_short_selling"] + ts["impact_buying_back"]
+    ax.plot(day, total, color="tab:red", linestyle="--", label="total = log(price / day-0 price)")
+    ax.axhline(0, color="0.3", linewidth=0.6)
+    ax.set_ylabel("log price change from day 0, by source")
+    ax.legend(loc="upper right", fontsize=8)
+    ax.set_title("(d) where the price comes from")
+    ax.set_xlabel("simulation day")
+    _mark_halts(ax, ts)
+
+    if title:
+        fig.suptitle(title)
+    fig.tight_layout()
+    return fig
