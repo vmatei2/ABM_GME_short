@@ -5,7 +5,7 @@
         --ablations results/ablations_both/runs.csv --ledger-scenarios results/ledger_scenarios/runs.csv \\
         --out results/story/story_data.json
 
-Writes story_data.json and index.html (docs/story/template.html with the data inlined) to the --out folder.
+Writes story_data.json and index.html (docs/story/template.html with the shared code and the data inlined) to the --out folder.
 Every run here is seeded (replicate r of seed 2023, as in the sweeps), so the file is reproducible.
 """
 
@@ -25,6 +25,7 @@ import pandas as pd  # noqa: E402
 from classes.SimulationClass import build_simulation  # noqa: E402
 from classes.SimulationConfig import SimulationConfig, make_rng, run_seed_sequence  # noqa: E402
 from helpers.data import GME_DAILY_CSV, GME_SPLIT_FACTOR  # noqa: E402
+from helpers.story_page import render  # noqa: E402
 
 SEED = 2023
 SQUEEZE_MULTIPLE = 5.0  # a squeeze: the price reaches at least five times its starting level
@@ -155,9 +156,8 @@ def main():
     args.out.write_text(text)
     print(f"wrote {args.out} ({args.out.stat().st_size / 1024:.0f} KB)")
     # the explainer page: docs/story/template.html with the data inlined
-    page = (REPO_ROOT / "docs" / "story" / "template.html").read_text().replace("/*DATA*/", text.replace("</", "<\\/"))
     html = args.out.with_name("index.html")
-    html.write_text(page)
+    html.write_text(render("template.html", data))
     print(f"wrote {html}")
 
 
