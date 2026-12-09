@@ -28,13 +28,19 @@ function lineChart(box, o) {
     const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
     const Y = v => H - m.b - (tf(v) - tf(y0)) / (tf(y1) - tf(y0)) * (H - m.t - m.b);
     let yt = o.log ? [0.01,0.1,1,10,100,1000].concat(y1 / y0 < 300 ? [2,5,20,50,200,500] : []).sort((a, b) => a - b).filter(v => v >= y0 && v <= y1) : niceTicks(y0, y1, W < 520 ? 4 : 6);
-    const xt = niceTicks(x0, x1, W < 520 ? 4 : 8);
+    const xt = o.xticks || niceTicks(x0, x1, W < 520 ? 4 : 8);
     let h = '';
     yt.forEach(v => { h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${esc(o.yfmt ? o.yfmt(v) : v)}</text>`; });
     xt.forEach(v => { h += `<text x="${X(v)}" y="${H - m.b + 20}" text-anchor="middle">${esc(o.xfmt ? o.xfmt(v) : v)}</text>`; });
     h += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--muted)"/>`;
     (o.vlines || []).forEach(v => { h += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-dasharray="2 4"/>`; });
+    (o.dashed || []).forEach(v => { h += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-dasharray="6 4" opacity=".8"/>`; });
     if (o.zero) h += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
+    o.series.filter(s => s.band).forEach(s => {  // a shaded interval, e.g. 95% confidence: band[i] = [low, high]
+      const up = s.x.map((xv, i) => X(xv).toFixed(1) + ' ' + Y(s.band[i][1]).toFixed(1));
+      const down = s.x.map((xv, i) => X(xv).toFixed(1) + ' ' + Y(s.band[i][0]).toFixed(1)).reverse();
+      h += `<path d="M${up.join('L')}L${down.join('L')}Z" fill="${s.color}" opacity=".15"/>`;
+    });
     o.series.forEach(s => {
       let d = '', pen = false;
       s.x.forEach((xv, i) => { const yv = s.y[i]; if (yv == null || (o.log && yv <= 0)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(xv).toFixed(1) + ' ' + Y(yv).toFixed(1); pen = true; });
