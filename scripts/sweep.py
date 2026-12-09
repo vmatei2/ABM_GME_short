@@ -65,8 +65,13 @@ def _run_one(task):
 
 
 def _label_value(value):
-    """Grid values as table cells: intervals become their midpoint, so they can be plotted and grouped."""
+    """Grid values as table cells, so they can be plotted and grouped: intervals become their midpoint, lists of
+    [day, size] pairs (news_shocks) their total size, and an empty list 0."""
     if isinstance(value, (list, tuple)):
+        if not value:
+            return 0.0
+        if all(isinstance(v, (list, tuple)) for v in value):
+            return round(sum(v[-1] for v in value), 6)
         return round(sum(value) / len(value), 6)
     return value
 
