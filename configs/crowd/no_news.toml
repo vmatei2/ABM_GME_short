@@ -1,0 +1,9 @@
+# Crowd reference without the scheduled news shocks.
+market_model = "ledger"
+n_influencers = 10
+all_in_threshold_spread = 0.3
+news_shocks = []
+attention_shock_rate = 0.05
+attention_shock_size = 0.03
+halt_trigger = "price_jump"
+buy_restriction_days = 3
