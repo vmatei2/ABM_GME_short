@@ -82,6 +82,13 @@ positions removes the squeeze, and funds buying back provide most of the rally. 
 [docs/ledger_market.md](docs/ledger_market.md); configs: `configs/ledger/` and `configs/ablations/`.
 `scripts/export_story_data.py` builds an illustrated explainer of the results.
 
+### The crowd
+
+Options for a more realistic crowd (own all-in thresholds, news and attention shocks, a halt after a price jump) and
+baselines for the network (random influencers, a random graph, no network). With them the network's hubs, not the
+number of influencers, decide whether a squeeze starts. Details and results: [docs/crowd.md](docs/crowd.md); configs:
+`configs/crowd/`. `scripts/export_crowd_story.py` builds part two of the explainer.
+
 ### Reproducibility
 
 - Every random draw goes through one `numpy.random.Generator` per run, created from the seed and shared by agents,
@@ -107,7 +114,8 @@ In Python: `start_simulation(SimulationConfig.from_toml("configs/master.toml"), 
 - `helpers/paper_figures.py` – scenario overview, phase-transition and phase-diagram figures
 - `docs/model_changes_2023.md` – thesis → 2023 model changes and results
 - `docs/research_review.md` – independent review (Dec 2026); `docs/roadmap.md` – what is being done about it
-- `docs/ledger_market.md` – the ledger market and its results; `docs/story/template.html` – the explainer page
+- `docs/ledger_market.md` – the ledger market and its results; `docs/crowd.md` – the crowd options and their results
+- `docs/story/` – the explainer pages (`template.html`, `crowd.html`, shared `common.css` / `common.js`)
 - `classes/RegularRedditTrader.py`, `classes/InfluentialRedditTrader.py`, `classes/RedditTrader.py` – retail agents
 - `classes/InstitutionalInvestor.py` – hedge funds (prospect-theory decision rule)
 - `classes/MarketEnvironment.py` – price formation and participation
