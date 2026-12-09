@@ -172,7 +172,7 @@ document.querySelectorAll('.sqm').forEach(e => e.textContent = D.squeeze_multipl
 {
   const g = D.gme, gx = g.date.map(dayOf), days = run.price.map((_, i) => i).filter(i => i <= 90);
   key('kHero', [['currentColor', 'GameStop'], ['currentColor', 'One simulated run', true]]);
-  const notes = D.catalysts.map((c, k) => { const i = g.date.indexOf(c.date); return {x: gx[i], y: g.close[i], text: c.text, dy: [-70, -110, -150][k], wide: k === 1, anchor: 'end'}; });
+  const notes = D.catalysts.map((c, k) => { const i = g.date.indexOf(c.date); return {x: gx[i], y: g.close[i], text: c.text, dy: [-70, -110, -150][k], wide: k < 2, anchor: 'end'}; });
   lineChart($('heroFig'), {series: [{x: gx, y: g.close, color: 'currentColor', width: 3, label: 'GameStop', fill: true}, {x: days, y: days.map(i => run.price[i]), color: 'currentColor', width: 1.6, dash: '5 4', label: 'Simulated'}],
     ymin: 0, xmax: 90, xfmt: fmtDay, tfmt: money, yfmt: v => '$' + v, noteColor: 'var(--heroInk)', notes});
   $('heroFig').querySelector('svg').style.color = 'var(--heroInk)';
