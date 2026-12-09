@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The crowd that tipped GameStop</title>
+<meta name="claude:search" content="Part two of an illustrated explainer of an agent-based model of the January 2021 GameStop short squeeze. Readers drag a commitment slider to watch traders with different thresholds go all in, compare where influencers sit in the network, and see how news shocks and the number of influencers decide whether the crowd starts a squeeze. Newspaper graphics style: line charts, heatmaps, bar rows and price paths on white and Reddit orange.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: part two of the long-form explainer, same graphics desk, for a reader who may not have seen part one
+   IDEA what it takes for a crowd to start a squeeze: who sits where, what news reaches them, and luck
+   PICTURE the real price with its three news days pinned; then a row of traders tipping one by one
+   COLOUR as part one: white ground, ink, Reddit orange for the crowd, blue for funds buying back, grey for the rest
+   TYPE Archivo condensed for headlines and charts, Source Serif 4 for reading
+   LAYOUT title, deck and chart in the orange band; chapters below, text beside its graphic */
+/*COMMON_CSS*/
+.dots{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px;margin:8px 0 6px}
+.dots i{display:block;aspect-ratio:1;border-radius:50%;background:var(--rule);transition:background .25s}
+.dots i.on{background:var(--retail)}
+.big{font:800 clamp(28px,4vw,40px)/1.05 Archivo,Arial,sans-serif;font-stretch:85%}
+</style>
+</head>
+<body>
+<header class="hero band">
+  <div class="wrap">
+    <h1>The crowd that tipped GameStop</h1>
+    <p class="deck">Part one rebuilt the market of this simulation, so that short sellers who give up have to buy their shares back. That made the squeeze real, but it left a crowd that moved as one: once enough traders believed, almost all of them went all in. This part rebuilds the crowd, and asks what it takes for one to start a squeeze.</p>
+    <div class="fig tall" id="heroFig"><svg role="img" aria-label="GameStop closing price with the three news days, and one simulated run"></svg><div class="tip"></div></div>
+    <div class="key" id="kHero" style="color:var(--heroInk)"></div>
+    <div class="figs">
+      <div><b id="fAllIn"></b><span>of the simulated crowd go all in, in the median run; two thirds did in part one</span></div>
+      <div><b id="fPeakDay"></b><span>median day of the simulated peak with the January news; GameStop's highest close was on 27 January</span></div>
+      <div><b id="fHubs"></b><span>runs out of 20 squeeze when the same influencers sit at random places instead of the hubs</span></div>
+      <div><b id="fRandom"></b><span>randomly placed influencers needed to match what 10 hubs do</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Chapters"><a href="#thresholds">Thresholds</a><a href="#news">News</a><a href="#hubs">Hubs</a><a href="#map">The map</a><a href="#luck">Luck</a><a href="#halt">The halt</a><a href="#all">All settings</a><a href="#next">Limits and next</a></nav>
+
+<main>
+<section class="band" id="thresholds"><div class="wrap two">
+  <div>
+    <h2>Not everyone jumps at the same moment</h2>
+    <p>In the simulation, 10,000 retail traders talk to their neighbours on a network shaped like an online forum: most have a few connections, a handful (the <em>hubs</em>) have hundreds. Each trader has a <em>commitment</em> to GameStop between 0 and 1, which drifts towards their neighbours' and fades without encouragement. A few <em>influencers</em> never waver.</p>
+    <p>A trader goes <em>all in</em> (in the model's words, becomes a YOLO trader) when their commitment passes a threshold and the crowd as a whole is excited enough. Part one gave everyone the same threshold, so the crowd tipped at once. People differ: some need much more convincing than others. Sociologists call this a threshold model of collective behaviour (Granovetter, 1978).</p>
+    <p>Each trader now gets their own threshold, somewhere between <span class="thr0"></span> and <span class="thr1"></span>. The crowd still tips, but one trader at a time, so the all-in buying starts later and builds up instead of arriving in one wave.</p>
+  </div>
+  <div class="panel">
+    <div class="ctl"><span>Thresholds:</span><button type="button" data-spread="0" aria-pressed="false">All the same</button><button type="button" data-spread="1" aria-pressed="true">Spread out</button></div>
+    <label class="sans" for="cm">A trader's commitment: <b id="cmOut"></b></label>
+    <input id="cm" type="range" min="40" max="100" value="72">
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <p class="status" id="dotsOut" aria-live="polite"></p>
+    <p class="note" style="margin:0">100 traders, each a dot, ordered by threshold. A dot turns orange when the commitment passes its threshold. In the model each trader also has their own commitment; here they share one to keep the picture simple.</p>
+  </div>
+</div></section>
+
+<section class="band" id="news"><div class="wrap two">
+  <div>
+    <h2>News reaches everyone at once</h2>
+    <p>In part one, belief could only spread from trader to trader. But in January 2021 the crowd also reacted to events that reached everyone at the same time: GameStop's new board members on 11 January, a 51% jump on 22 January, and Elon Musk's one-word tweet on the evening of 26 January.</p>
+    <p>The model now has <em>attention shocks</em>. On each of those days every trader's commitment moves part of the way to full belief: <span id="newsSizes"></span>. On top of that, on about <span id="shockRate"></span> of days a small unscheduled shock arrives, of random size, standing in for everything else in the news.</p>
+    <p>In the run on the right, commitment builds slowly through December and the January news lifts it over the line. Only <b id="runAllIn"></b> of the crowd ends up all in. With one shared threshold it is about the same, <b id="sameAllIn"></b>, but those traders jump in weeks earlier. Either way the count stops at the trading halt that follows the price jump: the squeeze is over before most of the crowd joins. That, more than the spread of thresholds, is why far fewer traders go all in than in part one.</p>
+  </div>
+  <div>
+    <p class="title">One run of the reference setting</p><div class="key" id="kNews"></div>
+    <div class="fig" id="newsFig"><svg role="img" aria-label="Average commitment and the share of traders all in, with the news days marked"></svg><div class="tip"></div></div>
+    <figcaption>Dashed vertical lines: the three news days. Dotted: the trading halt after the price jump. Day 0 is 7 December 2020.</figcaption>
+  </div>
+</div></section>
+
+<section class="band" id="hubs"><div class="wrap two">
+  <div>
+    <h2>It matters where the influencers sit, not how many there are</h2>
+    <p>Is the network doing anything, or would any crowd with a few true believers behave the same? The test is to keep everything else and change only the network.</p>
+    <p>With the 10 influencers at the hubs, every run squeezes. Put the same 10 at random places in the network and the crowd almost never gets going. Replace the network by a random one with as many connections but no hubs, or remove it so that everyone just sees the crowd's average, and nothing happens either.</p>
+    <p>Randomly placed influencers can still do it, but it takes many more of them: <b id="randomNeeded"></b> to squeeze in most runs.</p>
+    <p class="note">Bars: share of 20 runs with a squeeze (the price reaching at least <span class="sqm"></span> times its start), the line its 95% interval. Right: median peak price.</p>
+  </div>
+  <div>
+    <p class="title">Share of runs with a squeeze</p><div class="rows" id="hubRows"></div>
+    <p class="title" style="margin-top:26px">Randomly placed influencers</p><div class="key" id="kRandom"></div>
+    <div class="fig short" id="randomFig"><svg role="img" aria-label="Share of squeezes against the number of randomly placed influencers"></svg><div class="tip"></div></div>
+    <figcaption>Share of 20 runs with a squeeze. Dashed: 10 influencers at the hubs.</figcaption>
+  </div>
+</div></section>
+
+<section class="band" id="map"><div class="wrap two">
+  <div>
+    <h2>Influencers and news can stand in for each other</h2>
+    <p>Each cell is one combination of the number of hub influencers and the strength of the January news, coloured by the share of runs that ended in a squeeze.</p>
+    <p>Without news, the chance of a squeeze rises step by step with the number of influencers, and the squeezes come late, in March or April of the simulated year. The stronger the news, the fewer influencers are needed, and the squeeze lands on the news days, as it did in reality. Strong enough news starts a squeeze with no influencers at all.</p>
+    <p>In part one the same map had a sharp edge: below a certain number of influencers nothing happened, above it every run squeezed. Now there is a band in between where chance decides.</p>
+    <p class="note" id="mapNote"></p>
+  </div>
+  <div><p class="title">Share of runs with a squeeze</p><div class="fig tall" id="mapFig"><svg role="img" aria-label="Heatmap of squeeze shares by influencers and news strength"></svg><div class="tip"></div></div></div>
+</div></section>
+
+<section class="band" id="luck"><div class="wrap two">
+  <div>
+    <h2>Same crowd, same news, different luck</h2>
+    <p>With 5 hub influencers and the January news, the simulation is a coin toss. These are 20 runs that differ only in their random seed: who talks to whom on which day, and the small unscheduled shocks.</p>
+    <p>In <b id="luckN"></b> of them, the crowd buys enough for the first hedge funds to hit their margin calls, and the funds' forced buying does the rest. In the others the price never gets far from where it started. Nothing in between: a squeeze either starts or it does not.</p>
+  </div>
+  <div><p class="title">Price in 20 runs with 5 hub influencers</p><div class="key" id="kLuck"></div><div class="fig" id="luckFig"><svg role="img" aria-label="Price paths of 20 runs"></svg><div class="tip"></div></div><figcaption>Log scale. Day 0 is 7 December 2020.</figcaption></div>
+</div></section>
+
+<section class="band" id="halt"><div class="wrap two">
+  <div>
+    <h2>Fixing the trading halt</h2>
+    <p>Building the new crowd uncovered a problem with an older part of the model. Since 2023, trading stops when more than 93% of traders trade on one day, and most traders' commitment collapses. With a more realistic crowd, that rule fires earlier the more influencers there are: the excited crowd trades a lot, the halt cuts it off before the funds' margin calls start, and more influencers end up producing fewer squeezes.</p>
+    <p>The real restrictions of 28 January came after the price had exploded, when brokers could no longer post enough collateral. The halt now fires after a jump of more than <span id="jumpPct"></span> in one day, and is followed by <span id="restrictDays"></span> days in which retail traders can only sell.</p>
+  </div>
+  <div><p class="title">Share of runs with a squeeze, by number of hub influencers</p><div class="key" id="kHalt"></div><div class="fig" id="haltFig"><svg role="img" aria-label="Squeeze share against influencers for the two halt rules"></svg><div class="tip"></div></div><figcaption>20 runs per point, with the January news. Shaded: 95% interval.</figcaption></div>
+</div></section>
+
+<section class="band" id="all"><div class="wrap two">
+  <div>
+    <h2>Every setting, one change at a time</h2>
+    <p>The reference setting has 10 hub influencers, thresholds spread between <span class="thr0"></span> and <span class="thr1"></span>, the three January news days, random attention shocks, and the price-jump halt. Each other row changes one thing.</p>
+    <p>Two results stand out besides the network's. Without short positions there is still no squeeze: the crowd lights the fuse, the funds' buying back is the explosion. And without the scheduled news the crowd sometimes gets there on its own, but weeks later than GameStop did.</p>
+    <p class="note">20 runs each. Buy-back share: the median share of the upward push at the peak that came from funds buying back.</p>
+  </div>
+  <div class="scroll"><table class="tbl" id="scenTbl"><thead><tr><th>Setting</th><th>Squeeze</th><th>Median peak</th><th>Buy-back share</th><th>Funds forced out</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="next"><div class="wrap two">
+  <div>
+    <h2>What this shows, and what it doesn't yet</h2>
+    <p>The model now separates three ingredients of the squeeze. The network's hubs carry belief through the crowd. News reaching everyone at once sets the timing. And the hedge funds' forced buying turns a crowd's buying into a squeeze.</p>
+    <p>The sizes of the news shocks, the spread of thresholds and the rate at which commitment fades are still set by hand. They were chosen so that no influencers means no squeeze and the peak lands near the real one; the model is not yet fitted to data, so the date match is by construction, not a prediction. The unscheduled shocks only ever push commitment up, so they add belief on average as well as noise.</p>
+    <p>One loose end from the review: the hedge funds' decision rule compares price gaps in dollars, so its decisions change with the unit of price. A unit-free version is now available, but with the 2023 parameters it makes the funds buy back on the second day, so it needs new parameters rather than a patch.</p>
+  </div>
+  <div>
+    <h3>Next steps</h3>
+    <p><b>Options.</b> Real call options priced with Black–Scholes and a dealer who hedges them, to measure how much of the rally was a gamma squeeze and how much was short covering.</p>
+    <p><b>Data.</b> Fit the fade rate, the news shocks and the thresholds to WallStreetBets activity, short interest and trading volume, then test the model on events it was not fitted to (AMC in 2021, GameStop in May 2024).</p>
+    <p><b>Read part one.</b> How the market was rebuilt so that short sellers buy back, and why the 2023 model squeezed more often without them: <a href="https://claude.ai/artifact/XzGfiiicban8Wfi1rxwzv9">The GameStop squeeze, rebuilt agent by agent</a>.</p>
+  </div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <h3 style="margin-top:0">Reproduce it</h3>
+  <p class="note">Every number on this page comes from seeded simulations (seed 2023, replicate r of each setting) run with the code on GitHub: <a href="https://github.com/vmatei2/ABM_GME_short">github.com/vmatei2/ABM_GME_short</a>. Model details and results: docs/crowd.md.</p>
+  <pre><code>uv run python scripts/sweep.py --scenarios configs/crowd/*.toml --seed 2023 --seeds 20
+uv run python scripts/export_crowd_story.py --scenarios results/crowd_scenarios/runs.csv ...</code></pre>
+  <p class="note">GameStop prices: daily closes adjusted back to before the 2022 four-for-one split.</p>
+</div></footer>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+/*COMMON_JS*/
+
+const R = D.reference, S = byName(D.scenarios), run = D.reference_run, sum = run.summary;
+const dayMs = 864e5, t0 = Date.UTC(2020, 11, 7);
+const fmtDay = (v, long) => new Date(t0 + v * dayMs).toLocaleDateString('en-GB', long ? {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'} : {day: 'numeric', month: 'short', timeZone: 'UTC'});
+const dayOf = s => { const [y, mo, d] = s.split('-').map(Number); return (Date.UTC(y, mo - 1, d) - t0) / dayMs; };
+const dfmt = (v, long) => long ? 'Day ' + v + ' (' + fmtDay(v) + ')' : fmtDay(v);
+const halts = run.halted.map((h, i) => h ? i : null).filter(v => v != null);
+const newsDays = D.catalysts.map(c => c.day);
+document.querySelectorAll('.thr0').forEach(e => e.textContent = R.threshold.toFixed(1));
+document.querySelectorAll('.thr1').forEach(e => e.textContent = (R.threshold + R.spread).toFixed(1));
+document.querySelectorAll('.sqm').forEach(e => e.textContent = D.squeeze_multiple);
+
+// ---------- hero
+{
+  const g = D.gme, gx = g.date.map(dayOf), days = run.price.map((_, i) => i).filter(i => i <= 90);
+  key('kHero', [['currentColor', 'GameStop'], ['currentColor', 'One simulated run', true]]);
+  const notes = D.catalysts.map((c, k) => { const i = g.date.indexOf(c.date); return {x: gx[i], y: g.close[i], text: c.text, dy: [-70, -110, -150][k], wide: k < 2, anchor: 'end'}; });
+  lineChart($('heroFig'), {series: [{x: gx, y: g.close, color: 'currentColor', width: 3, label: 'GameStop', fill: true}, {x: days, y: days.map(i => run.price[i]), color: 'currentColor', width: 1.6, dash: '5 4', label: 'Simulated'}],
+    ymin: 0, xmax: 90, xfmt: fmtDay, tfmt: money, yfmt: v => '$' + v, noteColor: 'var(--heroInk)', notes});
+  $('heroFig').querySelector('svg').style.color = 'var(--heroInk)';
+  $('fAllIn').textContent = pct(S.reference.median_all_in);
+  $('fPeakDay').textContent = fmtDay(S.reference.median_peak_day);
+  $('fHubs').textContent = S.random_influencers.squeezes + ' of 20';
+  const enough = D.random_placement.find(r => r.p >= 0.5);
+  $('fRandom').textContent = enough ? enough.n : 'over ' + D.random_placement[D.random_placement.length - 1].n;
+  $('randomNeeded').textContent = enough ? 'about ' + enough.n : 'more than ' + D.random_placement[D.random_placement.length - 1].n;
+}
+
+// ---------- thresholds
+{
+  let spread = R.spread;
+  const dots = $('dots'); dots.innerHTML = '<i></i>'.repeat(100);
+  const items = [...dots.children];
+  const render = () => {
+    const c = +$('cm').value / 100, th = items.map((_, i) => R.threshold + spread * (i + .5) / 100);
+    let n = 0; items.forEach((d, i) => { const on = c > th[i]; d.classList.toggle('on', on); n += on; });
+    $('cmOut').textContent = c.toFixed(2);
+    $('dotsOut').textContent = n === 0 ? 'Nobody is all in yet.' : n === 100 ? 'Everyone is all in.' : `${n} of 100 traders are all in.`;
+  };
+  $('cm').addEventListener('input', render);
+  document.querySelectorAll('[data-spread]').forEach(b => b.addEventListener('click', () => {
+    spread = +b.dataset.spread ? R.spread : 0; document.querySelectorAll('[data-spread]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); }));
+  render();
+}
+
+// ---------- news
+{
+  const days = run.price.map((_, i) => i), n = run.n_regular;
+  $('newsSizes').textContent = R.news.map(([d, s]) => `${Math.round(s * 100)}% on ${fmtDay(d)}`).join(', ');
+  $('shockRate').textContent = pct(R.shock_rate);
+  $('runAllIn').textContent = pct(sum.all_in_share);
+  $('sameAllIn').textContent = pct(D.same_threshold_run.yolo_traders[D.same_threshold_run.yolo_traders.length - 1] / n);
+  key('kNews', [['var(--retail)', 'Average commitment'], ['var(--ink)', 'Share all in'], ['var(--short)', 'Share all in, one shared threshold', true]]);
+  lineChart($('newsFig'), {ymin: 0, ymax: 1, series: [
+      {x: days, y: run.average_commitment, color: 'var(--retail)', label: 'Average commitment'},
+      {x: days, y: run.yolo_traders.map(v => v / n), color: 'var(--ink)', label: 'Share all in'},
+      {x: days, y: D.same_threshold_run.yolo_traders.map(v => v / n), color: 'var(--short)', dash: '5 4', label: 'All in, one threshold'}],
+    xfmt: dfmt, tfmt: v => v.toFixed(2), yfmt: v => v, vlines: halts, dashed: newsDays});
+}
+
+// ---------- hubs
+{
+  const rows = [['reference', '10 influencers at the hubs'], ['random_influencers', '10 influencers at random places'], ['random_network', 'Random network, no hubs'], ['no_network', 'No network: everyone sees the average'], ['no_influencers', 'No influencers']];
+  probRows($('hubRows'), rows.map(([k, label]) => ({label, value: money(S[k].median_peak), bars: [{p: S[k].p, ci: S[k].ci, color: k === 'reference' ? 'var(--retail)' : 'var(--short)'}]})));
+  const P = D.random_placement;
+  key('kRandom', [['var(--short)', 'Influencers at random places'], ['var(--retail)', '10 at the hubs', true]]);
+  lineChart($('randomFig'), {ymin: 0, ymax: 1, log: false, series: [
+      {x: P.map(r => Math.log10(r.n)), y: P.map(r => r.p), color: 'var(--short)', label: 'Random places', width: 2.5},
+      {x: P.map(r => Math.log10(r.n)), y: P.map(() => S.reference.p), color: 'var(--retail)', dash: '5 4', label: '10 hubs', noTip: true}],
+    xfmt: (v, long) => Math.round(10 ** v) + (long ? ' influencers at random places' : ''), xticks: P.map(r => Math.log10(r.n)), tfmt: pct, yfmt: v => Math.round(v * 100) + '%'});
+}
+
+// ---------- map
+{
+  const M = D.phase;
+  heat($('mapFig'), {x: M.x, y: M.y, value: M.value, seeds: M.seeds}, {xlabel: 'hub influencers', yfmt: v => (v / M.reference_news).toFixed(1) + '×',
+    tip: (n, news, v, seeds) => `${n} hub influencers, ${(news / M.reference_news).toFixed(1)}× the January news<br><b>${pct(v)}</b> of ${seeds} runs squeeze` +
+      (M.peak_day[news.toFixed(4)] != null ? `<br>median peak of the squeezes: ${fmtDay(M.peak_day[news.toFixed(4)])}` : '')});
+  $('mapNote').textContent = `Rows: strength of the three news shocks relative to the reference (1.0×: ${R.news.map(([, s]) => Math.round(s * 100) + '%').join(', ')}). ${M.seeds} runs per cell. Median peak of the squeezes: ${fmtDay(M.peak_day[(0).toFixed(4)])} without news, ${fmtDay(M.peak_day[M.reference_news.toFixed(4)])} with the reference news.`;
+}
+
+// ---------- luck
+{
+  const paths = D.five_hubs_paths, days = paths[0].map((_, i) => i), sq = paths.map(p => Math.max(...p) >= D.squeeze_multiple * D.initial_price);
+  $('luckN').textContent = sq.filter(Boolean).length;
+  key('kLuck', [['var(--retail)', 'Squeeze'], ['var(--short)', 'No squeeze'], ['var(--ink)', 'Median of the 20 runs']]);
+  lineChart($('luckFig'), {log: true, ymin: 5, series: paths.map((p, k) => ({x: days, y: p, color: sq[k] ? 'var(--retail)' : 'var(--short)', width: 1.3, label: 'Run ' + (k + 1), noTip: true}))
+    .concat([{x: days, y: days.map(i => { const v = paths.map(p => p[i]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; }), color: 'var(--ink)', width: 2, label: 'Median of the 20 runs'}]),
+    xfmt: dfmt, tfmt: money, yfmt: v => '$' + v, dashed: newsDays});
+}
+
+// ---------- halt rules
+{
+  const H = D.halt_rules;
+  $('jumpPct').textContent = Math.round((Math.exp(R.halt_price_jump) - 1) * 100) + '%';
+  $('restrictDays').textContent = R.restriction_days;
+  key('kHalt', [['var(--retail)', 'Halt after a price jump (now)'], ['var(--short)', 'Halt on 93% volume (2023)']]);
+  lineChart($('haltFig'), {ymin: 0, ymax: 1, series: [
+      {x: H.price_jump.map(r => r.n), y: H.price_jump.map(r => r.p), band: H.price_jump.map(r => r.ci), color: 'var(--retail)', label: 'Price jump', width: 2.5},
+      {x: H.volume.map(r => r.n), y: H.volume.map(r => r.p), band: H.volume.map(r => r.ci), color: 'var(--short)', label: '93% volume', width: 2.5}],
+    xfmt: (v, long) => long ? v + ' hub influencers' : v, tfmt: pct, yfmt: v => Math.round(v * 100) + '%'});
+}
+
+// ---------- all settings
+{
+  const L = {no_influencers: 'No influencers', five_hubs: '5 hub influencers', reference: '10 hubs (reference)', twenty_hubs: '20 hubs', no_news: 'No scheduled news', no_attention_noise: 'No random attention shocks', same_threshold: 'One threshold for everyone', volume_halt: 'The 2023 halt (93% volume)', random_influencers: 'Influencers at random places', random_network: 'Random network, no hubs', no_network: 'No network', zero_shorts: 'No short positions'};
+  $('scenTbl').querySelector('tbody').innerHTML = Object.keys(L).filter(k => S[k]).map(k => { const r = S[k];
+    return `<tr><td>${esc(L[k])}</td><td><span style="display:inline-block;vertical-align:middle;width:56px;height:10px;background:var(--panel);border:1px solid var(--rule);margin-right:6px"><span style="display:block;height:100%;width:${r.p * 100}%;background:var(--retail)"></span></span>${pct(r.p)}</td><td>${money(r.median_peak)}</td><td>${r.median_cover_share != null ? pct(r.median_cover_share) : ''}</td><td>${r.median_margin_called != null ? r.median_margin_called.toLocaleString('en-US') : ''}</td></tr>`; }).join('');
+}
+}
+</script>
+</body>
+</html>

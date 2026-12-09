@@ -34,9 +34,11 @@ class RegularRedditTrader(RedditTrader):
         self.post_halting_decisions['long-term'] = 0
         self.post_halting_decisions['short-term-price-go-up'] = 0
         self.fundamental_price = self.params.retail_fundamental_price  # U[10, 50] in the thesis, fixed since Jan 2023
+        # own commitment needed to go all in; the simulation spreads it across traders when all_in_threshold_spread > 0
+        self.all_in_threshold = self.params.option_commitment_threshold
         super().__init__(id, neighbours_ids, demand, commitment, investor_type)
 
-    def update_commitment(self, agents, miu):
+    def update_commitment(self, agents, miu, field=None, population=None):
         """
         Function to update the commitment of a regular reddit trader in the network
 
@@ -51,19 +53,30 @@ class RegularRedditTrader(RedditTrader):
         :param d: the threshold where the difference in
         commitment is too high for this agent to update its own commitment (confidence level)
         :param miu: scaling
-        parameter :return:
+        parameter
+        :param field: mean-field baseline (network_model = "mean_field"): the crowd's average commitment, used in place
+        of the neighbourhood average; the interaction partner is then a random trader from `population` (ids)
+        :return:
         """
         p = self.params
-        neighbour_choice_id = self.neighbours_ids[self.rng.integers(len(self.neighbours_ids))]  # randomly pick one neighbour for the interaction
+        if field is None and not self.neighbours_ids:
+            return  # isolated node (possible in an Erdos-Renyi graph): nobody to talk to
+        if field is None:
+            neighbour_choice_id = self.neighbours_ids[self.rng.integers(len(self.neighbours_ids))]  # randomly pick one neighbour for the interaction
+        else:
+            neighbour_choice_id = population[self.rng.integers(len(population))]
         neighbour = agents[neighbour_choice_id]
         if p.reset_probability > 0 and self.rng.random() < p.reset_probability:
             # spontaneous loss of belief (Apr 2023); off by default, superseded by commitment_decay
             self.commitment = p.reset_value
             return
-        neighbour_commitment_value = 0
-        for id in self.neighbours_ids:
-            neighbour_commitment_value += agents[id].commitment
-        average_neighbour_commitment = neighbour_commitment_value / len(self.neighbours_ids)
+        if field is None:
+            neighbour_commitment_value = 0
+            for id in self.neighbours_ids:
+                neighbour_commitment_value += agents[id].commitment
+            average_neighbour_commitment = neighbour_commitment_value / len(self.neighbours_ids)
+        else:
+            average_neighbour_commitment = field
         gap = neighbour.commitment - self.commitment
         if p.confidence_rule == "symmetric":
             gap = abs(gap)
@@ -124,7 +137,7 @@ class RegularRedditTrader(RedditTrader):
         p = self.params
         if self.bought_option:  # not doing anything if we have bought an option already
             return
-        if self.commitment > p.option_commitment_threshold and average_network_commitment > p.option_network_threshold:
+        if self.commitment > self.all_in_threshold and average_network_commitment > p.option_network_threshold:
             # "YOLO trader": buys options once, regardless of market conditions
             self.demand = p.option_multiplier * self.commitment
             self.bought_option = True
@@ -151,7 +164,7 @@ class RegularRedditTrader(RedditTrader):
             return self._strategy_fraction(current_price, price_history, white_noise), False, False
         if self.bought_option:
             return p.yolo_fraction, True, False
-        if self.commitment > p.option_commitment_threshold and average_network_commitment > p.option_network_threshold:
+        if self.commitment > self.all_in_threshold and average_network_commitment > p.option_network_threshold:
             self.bought_option = True  # "YOLO trader": goes all in, regardless of the market
             return p.yolo_fraction, True, True
         if self.commitment > p.buy_threshold:

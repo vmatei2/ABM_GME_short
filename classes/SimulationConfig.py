@@ -9,7 +9,10 @@ import numpy as np
 
 OPINION_RULES = ("deffuant", "dissertation")
 CONFIDENCE_RULES = ("one_sided", "symmetric")
-INFLUENCER_PLACEMENTS = ("central", "median", "peripheral")
+INFLUENCER_PLACEMENTS = ("central", "median", "peripheral", "random")
+NETWORK_MODELS = ("barabasi_albert", "erdos_renyi", "mean_field")
+GAP_UNITS = ("price", "return")
+HALT_TRIGGERS = ("volume", "price_jump")
 MARKET_MODELS = ("legacy", "ledger")
 
 
@@ -23,7 +26,7 @@ class SimulationConfig:
     n_agents: int = 10_000  # retail traders on the Barabasi-Albert network
     m: int = 4  # edges attached from each new node in the BA graph
     n_influencers: int = 15  # fixed, fully committed agents
-    influencer_placement: str = "central"  # highest-degree nodes; "median" or "peripheral" (lowest degree)
+    influencer_placement: str = "central"  # highest-degree nodes; "median", "peripheral" (lowest degree) or "random"
     n_institutional_investors: int = 2_000
     network_seed: int | None = 2  # 2 reproduces the graph used in every run so far; None draws it from the run seed
     share_chartists: float = 0.5  # regular agents that are chartists (the rest are fundamentalists)
@@ -59,6 +62,10 @@ class SimulationConfig:
     price_impact: float = 1.09  # tau in price += tau * normalised excess demand
     volume_threshold: float = 0.93  # share of agents trading in one day that triggers a halt
     halt_trading: bool = True
+    # "volume" (2023): halt when volume_threshold of the traders trade on one day. "price_jump" (Dec 2026): halt when
+    # the day's log price rise reaches halt_price_jump, like the volatility-driven restrictions of 28 January 2021
+    halt_trigger: str = "volume"
+    halt_price_jump: float = 0.5
     halt_commitment_threshold: float = 0.65  # at a halt, agents at or below this commitment ...
     halt_commitment_reset: tuple[float, float] = (0.2, 0.2)  # ... are reset to U[low, high] (thesis: 0.12-0.2)
     initial_price: float = 16.35  # pre-split GME close on 2020-12-07
@@ -95,6 +102,22 @@ class SimulationConfig:
     margin_calls: bool = True
     buy_restriction_days: int = 0  # after a halt, retail may only sell for this many days (broker restrictions)
 
+    # crowd (Dec 2026, roadmap step 2b; docs/crowd.md). The defaults keep the 2023 crowd.
+    # "erdos_renyi": a random graph with as many edges as the Barabasi-Albert one but no hubs. "mean_field": no
+    # network; each update uses the whole crowd's average commitment (refreshed daily) and a random other trader.
+    network_model: str = "barabasi_albert"
+    # each trader's own all-in (YOLO) threshold is option_commitment_threshold + U[0, spread]: with a spread, only
+    # part of the crowd ever goes all in (a threshold model of collective behaviour, Granovetter 1978)
+    all_in_threshold_spread: float = 0.0
+    # scheduled attention shocks, [[day, size], ...] with day 0 = start_date: every trader's commitment moves `size`
+    # of the way to 1 (news, media coverage, celebrity posts reach everyone, not only through the network)
+    news_shocks: tuple = ()
+    attention_shock_rate: float = 0.0  # chance per day of an unscheduled attention shock ...
+    attention_shock_size: float = 0.0  # ... whose size is exponential with this mean (capped at 1)
+    # "return": the funds' prospect-theory gains and losses are relative to the price, so the rule does not depend
+    # on the price level (review, problem 3); "price" compares dollar gaps as in 2023
+    hf_gap_units: str = "price"
+
     # randomness
     seed: int | None = None  # None means unseeded (not reproducible)
 
@@ -102,8 +125,17 @@ class SimulationConfig:
         # TOML has no tuples; accept two-element lists
         for name in ("initial_commitment", "halt_commitment_reset", "hf_equity_ratio"):
             object.__setattr__(self, name, tuple(getattr(self, name)))
+        object.__setattr__(self, "news_shocks", tuple((int(day), float(size)) for day, size in self.news_shocks))
+        if any(day < 0 or not 0 <= size <= 1 for day, size in self.news_shocks):
+            raise ValueError(f"news_shocks must be [day >= 0, 0 <= size <= 1] pairs, got {self.news_shocks}")
+        if self.all_in_threshold_spread < 0 or self.attention_shock_size < 0:
+            raise ValueError("all_in_threshold_spread and attention_shock_size must be >= 0")
+        if not 0 <= self.attention_shock_rate <= 1:
+            raise ValueError(f"attention_shock_rate must be in [0, 1], got {self.attention_shock_rate}")
         for name, allowed in (("opinion_rule", OPINION_RULES), ("confidence_rule", CONFIDENCE_RULES),
-                              ("influencer_placement", INFLUENCER_PLACEMENTS), ("market_model", MARKET_MODELS)):
+                              ("influencer_placement", INFLUENCER_PLACEMENTS), ("market_model", MARKET_MODELS),
+                              ("network_model", NETWORK_MODELS), ("hf_gap_units", GAP_UNITS),
+                              ("halt_trigger", HALT_TRIGGERS)):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {allowed}, got {getattr(self, name)!r}")
 

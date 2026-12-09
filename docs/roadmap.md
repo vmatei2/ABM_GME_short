@@ -8,7 +8,7 @@ one or more pull requests; each teaches a quant skill and ends with a result tha
 | 0 | Quick wins: keep the review, ablations as configs, small bug fixes | done |
 | 1 | Make it a real short squeeze: positions, cash, margin calls, flow-driven prices | done ([ledger_market.md](ledger_market.md)) |
 | 2 | Gamma squeeze: real calls, Black–Scholes Greeks, a delta-hedging dealer | next |
-| 2b | A better crowd: attention shocks timed to news, heterogeneous all-in thresholds, decay and attention rates fitted to WallStreetBets activity | planned |
+| 2b | A better crowd: own all-in thresholds, news and attention shocks, network baselines, a price-jump halt | done ([crowd.md](crowd.md)) |
 | 3 | Ground it in data: short interest, options open interest, WallStreetBets activity; simulated moments, then simulation-based inference; out-of-sample events | planned |
 | 4 | Robustness for publication: no-network and random-placement baselines, several graphs, global sensitivity analysis | planned |
 | 5 | Extras: vectorised simulation, interactive explorer | planned |
@@ -60,3 +60,12 @@ It also exposed the next weak point. The ledger market's boundary is sharp and s
 influencers are needed depends mainly on `commitment_decay`, a 2023 value never measured, and once the crowd passes
 the all-in threshold nearly every trader goes all in. Step 2b makes the crowd more realistic before the model is
 fitted to data in step 3.
+
+## Step 2b: what does it take for a crowd to squeeze?
+
+Done ([crowd.md](crowd.md)). With own all-in thresholds, news shocks on the real catalyst dates and a halt after a
+price jump, P(squeeze) now rises smoothly with the number of influencers, and news and influencers substitute for each
+other. The network's hubs are what matters: the same influencers at random nodes, a random graph or no network give
+no squeeze, and it takes about 200 random influencers to match 10 hubs. The 2023 volume halt made more influencers
+give fewer squeezes; the price-jump halt removes that. Fitting the fade rate, news sizes and thresholds (and the
+funds' rule, whose unit-free version needs new parameters) moves to step 3.

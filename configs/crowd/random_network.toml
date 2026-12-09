@@ -1,0 +1,10 @@
+# Crowd reference on an Erdos-Renyi graph: as many edges as the Barabasi-Albert graph, no hubs.
+market_model = "ledger"
+n_influencers = 10
+all_in_threshold_spread = 0.3
+news_shocks = [[35, 0.05], [46, 0.05], [50, 0.1]]
+attention_shock_rate = 0.05
+attention_shock_size = 0.03
+halt_trigger = "price_jump"
+buy_restriction_days = 3
+network_model = "erdos_renyi"

@@ -1,0 +1,11 @@
+# The crowd of docs/crowd.md on the ledger market: 10 hub influencers, own all-in thresholds 0.6 + U[0, 0.3],
+# news on 11, 22 and 26 Jan 2021 (days 35, 46, 50), random attention shocks, a halt after a price jump
+# followed by three days of buying restrictions.
+market_model = "ledger"
+n_influencers = 10
+all_in_threshold_spread = 0.3
+news_shocks = [[35, 0.05], [46, 0.05], [50, 0.1]]
+attention_shock_rate = 0.05
+attention_shock_size = 0.03
+halt_trigger = "price_jump"
+buy_restriction_days = 3
