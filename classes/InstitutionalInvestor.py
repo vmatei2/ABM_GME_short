@@ -78,6 +78,10 @@ class InstitutionalInvestor:
 
         x_gain = abs(current_price - expected_price_fundamentalist)
         x_loss = abs(current_price - expected_price_chartist)
+        if self.params.hf_gap_units == "return" and current_price > 0:
+            # unit-free: gains and losses as a share of the price (2023: in dollars, so the rule changed with the
+            # price level because alpha and beta differ)
+            x_gain, x_loss = x_gain / current_price, x_loss / current_price
         V_loss = self.lambda_parameter * (x_loss ** self.alpha)
         V_gain = p_gain * (x_gain ** self.alpha) - (p_loss * self.lambda_parameter * (x_loss ** self.betta))
 

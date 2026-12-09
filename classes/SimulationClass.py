@@ -71,6 +71,8 @@ class SimulationClass:
         # we already have a few central nodes network is set to increase in size and add new agents throughout the
         # simulation
         self._agent_ids = list(self.social_media_agents.keys())  # cached: rebuilt only when agents are added
+        self.mean_field = self.params.network_model == "mean_field"
+        self._field = calculate_average_commitment(self.social_media_agents) if self.mean_field else None
         self.institutional_investors = self.create_institutional_investors()
         self.ledger = None
         if self.params.market_model == "ledger":
@@ -81,13 +83,16 @@ class SimulationClass:
         self.history = {}  # filled by run_simulation
 
     @staticmethod
-    def influencer_ranks(n_nodes, n_influencers, placement):
+    def influencer_ranks(n_nodes, n_influencers, placement, rng=None):
         """Degree ranks (0 = highest degree) of the nodes made influencers.
 
         central: the n highest-degree hubs (thesis and paper). peripheral: the n lowest-degree nodes ("leaves",
         Mar 2023 scenarios). median: n nodes centred on the median degree ("intermediate degree" scenario, Mar 2023).
+        random: n nodes drawn at random (Dec 2026 baseline: do hubs matter, or only the number of influencers?).
         """
         n_influencers = min(n_influencers, n_nodes)
+        if placement == "random":
+            return {int(rank) for rank in rng.choice(n_nodes, size=n_influencers, replace=False)}
         if placement == "central":
             return set(range(n_influencers))
         if placement == "peripheral":
@@ -95,15 +100,25 @@ class SimulationClass:
         start = max(0, n_nodes // 2 - n_influencers // 2)
         return set(range(start, start + n_influencers))
 
+    def build_graph(self):
+        """The social network (network_model). Erdos-Renyi has as many edges as the Barabasi-Albert graph, so the
+        two differ only in the degree distribution; the mean-field baseline has no edges at all."""
+        model = self.params.network_model
+        if model == "barabasi_albert":
+            return nx.barabasi_albert_graph(n=self.N_agents, m=self.m, seed=self.network_seed)
+        if model == "erdos_renyi":
+            return nx.gnm_random_graph(n=self.N_agents, m=self.m * (self.N_agents - self.m), seed=self.network_seed)
+        return nx.empty_graph(self.N_agents)
+
     def create_initial_network(self, n_influencers, commitment, d=None):
-        barabasi_albert_network = nx.barabasi_albert_graph(n=self.N_agents, m=self.m, seed=self.network_seed)
-        sorted_node_degree_pairs = get_sorted_degree_values(barabasi_albert_network)
+        network = self.build_graph()
+        sorted_node_degree_pairs = get_sorted_degree_values(network)
         social_media_agents = {}
         influencer_ranks = self.influencer_ranks(len(sorted_node_degree_pairs), n_influencers,
-                                                 self.params.influencer_placement)
+                                                 self.params.influencer_placement, self.rng)
         for i, node_id_degree_pair in enumerate(sorted_node_degree_pairs):
             node_id = node_id_degree_pair[0]
-            node_neighbours = list(barabasi_albert_network.neighbors(node_id))
+            node_neighbours = list(network.neighbors(node_id))
             if i in influencer_ranks:
                 agent = InfluentialRedditUser(id=node_id, neighbours_ids=node_neighbours,
                                               market_first_price=self.market_environment.initial_price,
@@ -117,9 +132,28 @@ class SimulationClass:
                                             rng=self.rng, params=self.params)
             social_media_agents[node_id] = agent
         degree_values = [v for k, v in sorted_node_degree_pairs]
-        average_degree = sum(degree_values) / barabasi_albert_network.number_of_nodes()
+        average_degree = sum(degree_values) / network.number_of_nodes()
         average_degree = round(average_degree)
+        spread = self.params.all_in_threshold_spread
+        if spread > 0:  # drawn only when used, so the default run's random stream is unchanged
+            for agent in social_media_agents.values():
+                if isinstance(agent, RegularRedditTrader):
+                    agent.all_in_threshold = self.params.option_commitment_threshold + self.rng.uniform(0, spread)
         return social_media_agents, average_degree
+
+    def attention_shock(self, trading_day):
+        """News reaching the whole crowd: every trader's commitment moves `size` of the way to 1. Scheduled shocks
+        (news_shocks) plus, with attention_shock_rate, unscheduled ones of exponential size. Returns the size."""
+        p = self.params
+        size = sum(s for day, s in p.news_shocks if day == trading_day)
+        if p.attention_shock_rate > 0 and self.rng.random() < p.attention_shock_rate:
+            size += self.rng.exponential(p.attention_shock_size)
+        size = min(size, 1.0)
+        if size > 0:
+            for agent in self.social_media_agents.values():
+                if isinstance(agent, RegularRedditTrader):
+                    agent.commitment += size * (1 - agent.commitment)
+        return float(size)
 
     def halt_trading(self, commitment_threshold, commitment_lower_upper):
         self.trading_halted = True
@@ -162,7 +196,11 @@ class SimulationClass:
             random_agent_key]  # randomly picking an agent to update commitment
         if isinstance(agent_on_social_media, RegularRedditTrader):  # checking here if the agent is an instance of
             # a regular reddit trader instead of an influential one, which does not update his commitment at all
-            agent_on_social_media.update_commitment(agents=self.social_media_agents, miu=self.miu)
+            if self.mean_field:
+                agent_on_social_media.update_commitment(agents=self.social_media_agents, miu=self.miu,
+                                                        field=self._field, population=self._agent_ids)
+            else:
+                agent_on_social_media.update_commitment(agents=self.social_media_agents, miu=self.miu)
         # the above is the updating of the commitment throughout the network, done in a more granular way the
         # below check ensures that we are at a trading day step and that's when we update the market + add new
         # users in the network
@@ -234,6 +272,7 @@ class SimulationClass:
         threshold = self.params.influencer_buy_threshold
         agent_network_evolution_dict = {}
         halted_days, prospect_margin_history, yolo_history, wanting_out_history = [], [], [], []
+        shock_history = []
         average_commitment_history = []
         all_commitments_each_round = []
         commitment_changes = []
@@ -250,11 +289,14 @@ class SimulationClass:
                 #  self.tau defined as half of the agents times the number of time steps
                 #  at each time step, a randomly chosen subset of half of the agents gets their opinion updated
                 # once this happens, we start calculating price/decisions/averages etc. as one time step has passed
+                shock_history.append(self.attention_shock(trading_day))
                 investors_still_involved = 0
                 for key, investor in self.institutional_investors.items():
                     if investor.still_involed:
                         investors_still_involved += 1
                 average_network_commitment = calculate_average_commitment(self.social_media_agents)
+                if self.mean_field:
+                    self._field = average_network_commitment  # what every trader sees until tomorrow
                 average_commitment_history.append(average_network_commitment)
                 hf_involved_dict['involved'].append(investors_still_involved)
                 hf_involved_dict['closed'].append(len(self.institutional_investors) - investors_still_involved)
@@ -292,7 +334,12 @@ class SimulationClass:
 
                 trading_day += 1
                 logger.debug("Day %d: average network commitment %.4f", trading_day, average_network_commitment)
-                halted = bool(volume >= (self.volume_threshold * self.N_agents) and halt_trading)
+                if self.params.halt_trigger == "volume":
+                    trigger = volume >= (self.volume_threshold * self.N_agents)
+                else:  # the day's price jump, from yesterday's close (last entry of price_history) to today's
+                    previous, now = self.market_environment.price_history[-1], self.market_environment.current_price
+                    trigger = previous > 0 and np.log(now / previous) >= self.params.halt_price_jump
+                halted = bool(trigger and halt_trading)
                 halted_days.append(halted)
                 if halted:
                     if self.ledger is not None:
@@ -316,6 +363,7 @@ class SimulationClass:
             'hf_prospect_margin': prospect_margin_history,
             'hf_share_wanting_out': wanting_out_history,
             'halted': halted_days,  # True on the days a trading halt was triggered (after that day's trading)
+            'attention_shock': shock_history,  # size of the day's attention shock (0: none), applied before trading
             # kept for plotting only
             '_all_commitments_each_round': all_commitments_each_round,
             '_commitment_changes': commitment_changes,
@@ -332,7 +380,7 @@ class SimulationClass:
         """One row per simulated trading day, built from the last run_simulation call."""
         columns = ['price', 'average_commitment', 'volume', 'demand_retail', 'demand_institutional',
                    'options_bought', 'yolo_traders', 'hf_involved', 'hf_closed', 'hf_prospect_margin',
-                   'hf_share_wanting_out', 'halted']
+                   'hf_share_wanting_out', 'halted', 'attention_shock']
         frame = pd.DataFrame({column: self.history[column] for column in columns})
         if self.ledger is not None:
             # flows and positions as shares of the float; flows are the day's executed orders
@@ -365,6 +413,9 @@ class SimulationClass:
             'n_halts': int(len(halts)),
             'max_average_commitment': float(ts['average_commitment'].max()),
             'yolo_traders': int(ts['yolo_traders'].iloc[-1]),
+            'all_in_share': float(ts['yolo_traders'].iloc[-1] / sum(isinstance(a, RegularRedditTrader)
+                                                                      for a in self.social_media_agents.values())),
+            'n_attention_shocks': int((ts['attention_shock'] > 0).sum()),
             'hf_open_at_end': int(funds_open),
             'hf_all_closed': bool(funds_open == 0),
             'price_multiple': float(ts['price'].max() / self.market_environment.initial_price),
